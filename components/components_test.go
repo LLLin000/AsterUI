@@ -1,0 +1,485 @@
+package components
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/LLLin000/asterui/icons/lucide"
+	"github.com/LLLin000/asterui/tokens"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+func assertNoUntracked(t *testing.T, tt *ui.Tester) {
+	t.Helper()
+	if untracked := tt.Untracked(); len(untracked) > 0 {
+		t.Fatalf("unexpected untracked signal reads: %v", untracked)
+	}
+}
+
+func TestButtonsAndBadgesLightDark(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		clicks := ui.NewSignal(0)
+		iconClicks := ui.NewSignal(0)
+
+		tt := ui.NewTesterWith(func() {
+			tokens.Apply(ui.Current())
+			ui.Column().Style(s.Padding(16), s.Gap(8), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					Button("Primary", ButtonPrimary).OnClick(func() { clicks.Update(func(v int) int { return v + 1 }) })
+					Button("Secondary", ButtonSecondary)
+					Button("Outline", ButtonOutline)
+					Button("Ghost", ButtonGhost)
+					Button("Danger", ButtonDanger)
+					ButtonWith("Save", ButtonOptions{
+						Variant:      ButtonPrimary,
+						LeadingIcon:  lucide.Check(),
+						TrailingIcon: lucide.ChevronRight(),
+					})
+					IconButton(lucide.Plus(), "Add item", ButtonSecondary).OnClick(func() {
+						iconClicks.Update(func(v int) int { return v + 1 })
+					})
+				})
+				ui.Row().Style(s.Gap(8)).Children(func() {
+					Badge("Neutral", BadgeNeutral)
+					Badge("Accent", BadgeAccent)
+					Badge("Success", BadgeSuccess)
+					Badge("Warning", BadgeWarning)
+					Badge("Danger", BadgeDanger)
+				})
+			})
+		}, 720, 240, ui.TesterOptions{Dark: dark})
+
+		assertNoUntracked(t, tt)
+
+		if err := tt.Click("Primary"); err != nil {
+			t.Fatalf("dark=%t click Primary: %v", dark, err)
+		}
+		if err := tt.Click("Add item"); err != nil {
+			t.Fatalf("dark=%t click IconButton: %v", dark, err)
+		}
+		if clicks.Peek() != 1 || iconClicks.Peek() != 1 {
+			t.Fatalf("dark=%t clicks=%d iconClicks=%d, want 1, 1", dark, clicks.Peek(), iconClicks.Peek())
+		}
+
+		// Verify dynamic theme flip renders cleanly without panicking.
+		tt.SetDark(!dark)
+		tt.Frame()
+		if err := tt.Hover("Secondary"); err != nil {
+			t.Fatalf("hover Secondary after theme switch: %v", err)
+		}
+		tt.Advance(200 * time.Millisecond)
+		if tt.Image() == nil {
+			t.Fatal("nil image after render")
+		}
+	}
+}
+
+func TestSelectionControls(t *testing.T) {
+	checked := ui.NewSignal(false)
+	switched := ui.NewSignal(false)
+	sliderVal := ui.NewSignal(25.0)
+	vertVal := ui.NewSignal(50.0)
+
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(16), s.Gap(12), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			Checkbox(checked, "Accept terms")
+			Switch(switched, "Enable alerts")
+			Slider(sliderVal, 0, 100, ui.SliderOptions{Step: 5}).Label("Volume")
+			Slider(vertVal, 0, 100, ui.SliderOptions{Orientation: ui.Vertical, Step: 10}).Label("Gain")
+		})
+	}, 480, 360)
+
+	assertNoUntracked(t, tt)
+
+	if err := tt.Click("Accept terms"); err != nil {
+		t.Fatalf("click checkbox: %v", err)
+	}
+	if !checked.Peek() {
+		t.Fatal("checkbox should be checked after click")
+	}
+
+	if err := tt.Click("Enable alerts"); err != nil {
+		t.Fatalf("click switch: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if !switched.Peek() {
+		t.Fatal("switch should be on after click")
+	}
+
+	if err := tt.Focus("Volume"); err != nil {
+		t.Fatalf("focus slider: %v", err)
+	}
+	tt.Key(0, ui.KeyRight)
+	tt.Frame()
+	if sliderVal.Peek() != 30.0 {
+		t.Fatalf("slider value after KeyRight = %v, want 30", sliderVal.Peek())
+	}
+
+	if tt.Image() == nil {
+		t.Fatal("nil image")
+	}
+}
+
+func TestInputsAndSelectAndTagInput(t *testing.T) {
+	name := ui.NewSignal("")
+	notes := ui.NewSignal("line 1")
+	count := ui.NewSignal(2.0)
+	choice := ui.NewSignal("alpha")
+	tags := ui.NewSignalFunc([]string{"go"}, slices.Equal[[]string])
+
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(16), s.Gap(12), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			TextBox(name, TextBoxOptions{Placeholder: "Enter name", Label: "Name"})
+			TextArea(notes).Label("Notes")
+			NumberInput(count, 1, 5, 1)
+			SelectString(choice, []string{"alpha", "beta", "gamma"}, "Mode")
+			TagInput(tags, "go", "mygo", "asterui").Label("Tags")
+		})
+	}, 520, 480)
+
+	assertNoUntracked(t, tt)
+
+	if err := tt.Focus("Name"); err != nil {
+		t.Fatalf("focus TextBox: %v", err)
+	}
+	tt.Type("Aster")
+	tt.Frame()
+	if name.Peek() != "Aster" {
+		t.Fatalf("name = %q, want %q", name.Peek(), "Aster")
+	}
+
+	if err := tt.Click("Increase"); err != nil {
+		t.Fatalf("click Increase: %v", err)
+	}
+	if count.Peek() != 3.0 {
+		t.Fatalf("count after Increase = %v, want 3", count.Peek())
+	}
+	if err := tt.Click("Decrease"); err != nil {
+		t.Fatalf("click Decrease: %v", err)
+	}
+	if count.Peek() != 2.0 {
+		t.Fatalf("count after Decrease = %v, want 2", count.Peek())
+	}
+
+	if err := tt.Click("Mode"); err != nil {
+		t.Fatalf("open Select: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if err := tt.Click("beta"); err != nil {
+		t.Fatalf("choose Select option: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if choice.Peek() != "beta" {
+		t.Fatalf("choice = %q, want %q", choice.Peek(), "beta")
+	}
+
+	if err := tt.Focus("Tags"); err != nil {
+		t.Fatalf("focus TagInput: %v", err)
+	}
+	tt.Type("ui")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	gotTags := tags.Peek()
+	if len(gotTags) != 2 || gotTags[1] != "ui" {
+		t.Fatalf("tags = %v, want [go ui]", gotTags)
+	}
+}
+
+func TestNavigationControls(t *testing.T) {
+	tab := ui.NewSignal(0)
+	seg := ui.NewSignal(0)
+	open := ui.NewSignal(false)
+	crumbIdx := -1
+
+	tt := ui.NewTester(func() {
+		ui.Column().Style(s.Padding(16), s.Gap(12), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			Tabs(tab, []string{"Overview", "Metrics"}, TabsHighlight)
+			Tabs(seg, []string{"List", "Grid"}, TabsSegmented)
+			Breadcrumbs([]string{"Home", "Projects", "Aster"}, func(i int) { crumbIdx = i }, "Path")
+			Collapsible("Advanced", open, func() {
+				ui.Text("Hidden details")
+			})
+			Spinner("Loading")
+		})
+	}, 520, 360)
+
+	assertNoUntracked(t, tt)
+
+	if err := tt.Click("Metrics"); err != nil {
+		t.Fatalf("click tab Metrics: %v", err)
+	}
+	if tab.Peek() != 1 {
+		t.Fatalf("tab = %d, want 1", tab.Peek())
+	}
+
+	if err := tt.Click("Grid"); err != nil {
+		t.Fatalf("click segment Grid: %v", err)
+	}
+	if seg.Peek() != 1 {
+		t.Fatalf("seg = %d, want 1", seg.Peek())
+	}
+
+	if err := tt.Click("Projects"); err != nil {
+		t.Fatalf("click breadcrumb: %v", err)
+	}
+	if crumbIdx != 1 {
+		t.Fatalf("crumbIdx = %d, want 1", crumbIdx)
+	}
+
+	if tt.HasText("Hidden details") {
+		t.Fatal("collapsible panel should start closed")
+	}
+	if err := tt.Click("Advanced"); err != nil {
+		t.Fatalf("click Collapsible: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if !open.Peek() || !tt.HasText("Hidden details") {
+		t.Fatal("collapsible panel should open after click")
+	}
+}
+
+func TestOverlaysAndToasts(t *testing.T) {
+	dialogOpen := ui.NewSignal(false)
+	alertOpen := ui.NewSignal(false)
+	popOpen := ui.NewSignal(false)
+	confirmed := false
+
+	tt := ui.NewTester(func() {
+		Toasts()
+		ui.Column().Style(s.Padding(16), s.Gap(12), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			Button("Open Dialog", ButtonPrimary).OnClick(func() { dialogOpen.Set(true) })
+			Button("Open Alert", ButtonDanger).OnClick(func() { alertOpen.Set(true) })
+			popBtn := Button("More", ButtonOutline).OnClick(func() { popOpen.Update(func(v bool) bool { return !v }) })
+			Tooltip(popBtn, "More options", "Ctrl+M")
+
+			Button("Notify", ButtonSecondary).OnClick(func() {
+				PushToast(ui.Toast{
+					Title:       "Saved",
+					Description: "Changes written",
+					Type:        "success",
+				})
+			})
+
+			DialogWith(dialogOpen, DialogOptions{
+				Title:     "Edit Item",
+				Subtitle:  "Configure fields",
+				ShowClose: true,
+				Footer: func() {
+					Button("Done", ButtonPrimary).OnClick(func() { dialogOpen.Set(false) })
+				},
+			}, func() {
+				ui.Text("Dialog body")
+			})
+
+			AlertDialog(alertOpen, "Delete file?", "This cannot be undone.",
+				AlertButton{Label: "Cancel"},
+				AlertButton{Label: "Delete", Destructive: true, OnClick: func() { confirmed = true }},
+			)
+
+			Popover(popBtn, popOpen, func(panel ui.Element) {
+				ui.Text("Popover content")
+			})
+		})
+	}, 640, 480)
+
+	assertNoUntracked(t, tt)
+
+	// Dialog open and close
+	if err := tt.Click("Open Dialog"); err != nil {
+		t.Fatalf("open dialog: %v", err)
+	}
+	tt.Advance(250 * time.Millisecond)
+	if !tt.HasText("Dialog body") {
+		t.Fatal("dialog body not visible")
+	}
+	if err := tt.Click("Close"); err != nil {
+		t.Fatalf("close dialog: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if dialogOpen.Peek() {
+		t.Fatal("dialogOpen should be false after clicking Close")
+	}
+
+	// AlertDialog open and destructive action
+	if err := tt.Click("Open Alert"); err != nil {
+		t.Fatalf("open alert: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if err := tt.Click("Delete"); err != nil {
+		t.Fatalf("click Delete on alert: %v", err)
+	}
+	if !confirmed || alertOpen.Peek() {
+		t.Fatalf("alert confirmed=%t alertOpen=%t, want true, false", confirmed, alertOpen.Peek())
+	}
+
+	// Popover open and dismiss
+	if err := tt.Click("More"); err != nil {
+		t.Fatalf("open popover: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if !tt.HasText("Popover content") {
+		t.Fatal("popover content not visible")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(200 * time.Millisecond)
+	if popOpen.Peek() {
+		t.Fatal("popover should close on Escape")
+	}
+
+	// Tooltip hover (move pointer off "More" first so click-dismiss clears)
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
+	if err := tt.Hover("More"); err != nil {
+		t.Fatalf("hover More for tooltip: %v", err)
+	}
+	tt.Advance(700 * time.Millisecond)
+	if !tt.HasText("More options") {
+		t.Fatal("tooltip text not shown after hover delay")
+	}
+
+	// Toast push & dismiss
+	if err := tt.Click("Notify"); err != nil {
+		t.Fatalf("click Notify: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if !tt.HasText("Saved") || !tt.HasText("Changes written") {
+		t.Fatal("toast text not visible")
+	}
+	if err := tt.Click("Dismiss"); err != nil {
+		t.Fatalf("dismiss toast: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if tt.HasText("Changes written") {
+		t.Fatal("toast should be dismissed")
+	}
+}
+
+type sampleItem struct {
+	ID   string
+	Name string
+}
+
+type treeNode struct {
+	ID       string
+	Name     string
+	Children []treeNode
+}
+
+func TestDataComponentsAndSettings(t *testing.T) {
+	listItems := []sampleItem{{ID: "1", Name: "Alpha"}, {ID: "2", Name: "Beta"}}
+	listSel := ui.NewSignal("1")
+	tableSel := ui.NewSignal("1")
+	roots := []treeNode{{
+		ID:       "root",
+		Name:     "Workspace",
+		Children: []treeNode{{ID: "leaf", Name: "README.md"}},
+	}}
+	treeSel := ui.NewSignal("")
+	expanded := ui.NewSet[string]()
+	splitSize := ui.NewSignal(float32(200))
+	navSel := ui.NewSignal("general")
+	navOpen := ui.NewSignal(true)
+	darkToggle := ui.NewSignal(false)
+	density := ui.NewSignal("default")
+	actionRan := false
+
+	tt := ui.NewTesterWith(func() {
+		tokens.ApplyThemes(ui.Current())
+		Split(splitSize, func() {
+			Sidebar(navSel, func() {
+				SidebarSection("Workspace", navOpen, func() {
+					SidebarItem("general", lucide.Info(), "General")
+					SidebarItem("data", lucide.Search(), "Data")
+				})
+			})
+		}, func() {
+			ui.Column().Style(s.Padding(16), s.Gap(16), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				SettingsGroup("Preferences", func() {
+					SettingsToggle("Dark Mode", darkToggle)
+					SettingsSelect("Density", density, []SelectOption[string]{
+						{Value: "compact", Label: "Compact"},
+						{Value: "default", Label: "Default"},
+					})
+					SettingsAction("Reset", "Restore Defaults", func() { actionRan = true })
+				})
+
+				List(listItems, func(it sampleItem) string { return it.ID }, func(it sampleItem, _ ui.ListRow) {
+					ui.Text(it.Name)
+				}).Select(listSel).RowLabel(func(it sampleItem) string { return it.Name }).
+					Style(s.Height(80), s.Width(s.Fill))
+
+				Table(listItems, func(it sampleItem) string { return it.ID }, []ui.TableColumn{
+					{Title: "ID", Width: 60},
+					{Title: "Name"},
+				}, func(it sampleItem, col int) {
+					if col == 0 {
+						ui.Text(it.ID)
+					} else {
+						ui.Text(it.Name)
+					}
+				}).Select(tableSel).Style(s.Height(110), s.Width(s.Fill))
+
+				Tree(roots, func(n treeNode) string { return n.ID }, func(n treeNode) []treeNode { return n.Children }, func(n treeNode, _ ui.TreeRow) {
+					ui.Text(n.Name)
+				}).Expanded(expanded).Select(treeSel).RowLabel(func(n treeNode) string { return n.Name }).
+					Style(s.Height(90), s.Width(s.Fill))
+			})
+		})
+	}, 900, 800, ui.TesterOptions{Dark: false})
+
+	assertNoUntracked(t, tt)
+
+	if err := tt.Click("Data"); err != nil {
+		t.Fatalf("click sidebar Data: %v", err)
+	}
+	if navSel.Peek() != "data" {
+		t.Fatalf("navSel = %q, want data", navSel.Peek())
+	}
+
+	if err := tt.Click("Dark Mode"); err != nil {
+		t.Fatalf("click SettingsToggle: %v", err)
+	}
+	if !darkToggle.Peek() {
+		t.Fatal("darkToggle should be true after click")
+	}
+
+	if err := tt.Click("Restore Defaults"); err != nil {
+		t.Fatalf("click SettingsAction: %v", err)
+	}
+	if !actionRan {
+		t.Fatal("SettingsAction callback did not run")
+	}
+
+	if err := tt.Click("Density"); err != nil {
+		t.Fatalf("open SettingsSelect: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if err := tt.Click("Compact"); err != nil {
+		t.Fatalf("choose Compact in SettingsSelect: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if density.Peek() != "compact" {
+		t.Fatalf("density = %q, want compact", density.Peek())
+	}
+
+	if err := tt.Click("Beta"); err != nil {
+		t.Fatalf("click list row Beta: %v", err)
+	}
+	if listSel.Peek() != "2" {
+		t.Fatalf("listSel = %q, want 2", listSel.Peek())
+	}
+
+	if err := tt.Click("Toggle"); err != nil {
+		t.Fatalf("click tree Toggle: %v", err)
+	}
+	if !tt.HasText("README.md") {
+		t.Fatal("tree child README.md not visible after expand")
+	}
+
+	tt.SetDark(true)
+	tt.Frame()
+	if tt.Image() == nil {
+		t.Fatal("nil image in dark mode")
+	}
+}

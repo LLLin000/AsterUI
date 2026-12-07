@@ -1,0 +1,295 @@
+package components
+
+import (
+	"github.com/LLLin000/asterui/icons/lucide"
+	"github.com/LLLin000/asterui/motion"
+	"github.com/LLLin000/asterui/tokens"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// DialogOptions configures DialogWith.
+type DialogOptions struct {
+	Title     string
+	Subtitle  string
+	MaxWidth  float32
+	ShowClose bool
+	Footer    func()
+}
+
+// Dialog displays a modal dialog backed by ui.DialogBase while open is true.
+func Dialog(open *ui.Signal[bool], fn func(panel ui.Element)) {
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		backdrop.Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+			return s.Of(
+				s.Background(tok.Scrim),
+				s.Padding(float32(tok.Spacing24)),
+			)
+		}))
+		panel.Style(
+			motion.ModalDialogTransition(),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Background(tok.Surface),
+					s.BorderWidth(1),
+					s.BorderColor(tok.Border),
+					s.Radius(float32(tok.DialogRadius)),
+					s.Padding(float32(tok.Spacing20)),
+					s.Gap(float32(tok.Spacing16)),
+					s.MinWidth(320),
+					s.MaxWidth(520),
+					s.Shadow(s.BoxShadow{Y: 16, Blur: 40, Color: tok.ShadowColor}),
+				)
+			}),
+		)
+		if fn != nil {
+			fn(panel)
+		}
+	})
+}
+
+// DialogWith displays a structured modal dialog with optional header, close button, and footer.
+func DialogWith(open *ui.Signal[bool], opts DialogOptions, content func()) {
+	Dialog(open, func(panel ui.Element) {
+		if opts.MaxWidth > 0 {
+			panel.Style(s.MaxWidth(opts.MaxWidth))
+		}
+		if opts.Title != "" {
+			panel.Label(opts.Title)
+			ui.Row().Style(s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(float32(Tokens().Spacing12))).Children(func() {
+				ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+					ui.Text(opts.Title).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+						return s.Of(
+							s.FontSize(float32(tok.TextSection)),
+							s.FontWeight(s.Semibold),
+							s.TextColor(tok.Text),
+						)
+					}))
+					if opts.Subtitle != "" {
+						ui.Text(opts.Subtitle).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+							return s.Of(
+								s.FontSize(float32(tok.TextData)),
+								s.TextColor(tok.TextMuted),
+							)
+						}))
+					}
+				})
+				if opts.ShowClose {
+					IconButton(lucide.X(), "Close", ButtonGhost).OnClick(func() { open.Set(false) })
+				}
+			})
+		}
+		if content != nil {
+			content()
+		}
+		if opts.Footer != nil {
+			ui.Row().Style(
+				s.Justify(s.End),
+				s.Align(s.Center),
+				themeStyle(func(tok tokens.Tokens) s.Attr {
+					return s.Gap(float32(tok.Spacing8))
+				}),
+			).Children(opts.Footer)
+		}
+	})
+}
+
+// AlertButton re-exports ui.AlertButton for AlertDialog.
+type AlertButton = ui.AlertButton
+
+// AlertDialog displays a modal confirmation alert using MyGo's native AlertDialog.
+func AlertDialog[T, M ui.StringValue](open *ui.Signal[bool], title T, message M, buttons ...AlertButton) {
+	ui.AlertDialog(open, title, message, buttons...)
+}
+
+// Popover shows an anchored popover panel while open is true, backed by ui.PopoverBase.
+func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(panel ui.Element), place ...ui.Placement) {
+	ui.PopoverBase(anchor, open, func(panel ui.Element) {
+		panel.Style(
+			motion.AnchoredPopoverTransition(),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Background(tok.Surface),
+					s.BorderWidth(1),
+					s.BorderColor(tok.Border),
+					s.Radius(float32(tok.PanelRadius)),
+					s.Padding(float32(tok.Spacing12)),
+					s.Gap(float32(tok.Spacing8)),
+					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowAmbient}),
+				)
+			}),
+		)
+		if fn != nil {
+			fn(panel)
+		}
+	}, place...)
+}
+
+// Tooltip attaches an AsterUI-styled tooltip to anchor and returns anchor for chaining.
+func Tooltip[V ui.StringValue](anchor ui.Element, text V, shortcut ...string) ui.Element {
+	sc := ""
+	if len(shortcut) > 0 {
+		sc = shortcut[0]
+	}
+	ui.TooltipBase(anchor, text, func(tip ui.Element) {
+		tip.Style(
+			motion.QuickPaletteTransition(),
+			s.Direction(s.Horizontal),
+			s.Align(s.Center),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Gap(float32(tok.Spacing8)),
+					s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
+					s.Radius(float32(tok.ControlRadius)),
+					s.Background(tok.Text),
+					s.TextColor(tok.Canvas),
+					s.Shadow(s.BoxShadow{Y: 4, Blur: 12, Color: tok.ShadowAmbient}),
+				)
+			}),
+		)
+		ui.Text(text).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+			return s.Of(
+				s.FontSize(float32(tok.TextMeta)),
+				s.TextColor(tok.Canvas),
+			)
+		}))
+		if sc != "" {
+			ui.Text(sc).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.FontSize(float32(tok.TextMeta)),
+					s.TextColor(tok.Canvas.Alpha(0.72)),
+				)
+			}))
+		}
+	})
+	return anchor
+}
+
+// Toasts installs AsterUI's styled toast viewport in the current view.
+// Trigger toasts via PushToast, ToastMessage, or ui.Current().AddToast.
+func Toasts() {
+	ui.ToastViewportBase(func(v ui.Element) {
+		v.Style(
+			s.Position(s.Absolute),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Bottom(float32(tok.Spacing16)),
+					s.Right(float32(tok.Spacing16)),
+					s.Gap(float32(tok.Spacing8)),
+					s.Align(s.End),
+				)
+			}),
+		)
+	}, func(t ui.ToastParts) {
+		t.Root.Style(
+			motion.FloatingBarTransition(),
+			s.Direction(s.Horizontal),
+			s.Align(s.Center),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				borderCol := tok.Border
+				switch t.Type {
+				case "error":
+					borderCol = tok.Danger
+				case "warning":
+					borderCol = tok.Warning
+				case "success":
+					borderCol = tok.Success
+				}
+				return s.Of(
+					s.Gap(float32(tok.Spacing12)),
+					s.Padding(float32(tok.Spacing12), float32(tok.Spacing16)),
+					s.Radius(float32(tok.PanelRadius)),
+					s.Background(tok.Surface),
+					s.BorderWidth(1),
+					s.BorderColor(borderCol),
+					s.MinWidth(240),
+					s.MaxWidth(380),
+					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowColor}),
+				)
+			}),
+		)
+
+		var icon *ui.SVG
+		switch t.Type {
+		case "error":
+			icon = lucide.CircleAlert()
+		case "warning":
+			icon = lucide.TriangleAlert()
+		case "success":
+			icon = lucide.CircleCheck()
+		default:
+			icon = lucide.Info()
+		}
+		tok := Tokens()
+		iconCol := tok.TextMuted
+		switch t.Type {
+		case "error":
+			iconCol = tok.Danger
+		case "warning":
+			iconCol = tok.Warning
+		case "success":
+			iconCol = tok.Success
+		}
+		IconBoxSized(icon, tok.IconMd, iconCol)
+
+		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+			ui.Text(t.Title).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.FontSize(float32(tok.TextData)),
+					s.FontWeight(s.Medium),
+					s.TextColor(tok.Text),
+				)
+			}))
+			if t.Description != "" {
+				ui.Text(t.Description).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+					return s.Of(
+						s.FontSize(float32(tok.TextMeta)),
+						s.TextColor(tok.TextMuted),
+					)
+				}))
+			}
+		})
+
+		if t.Action != "" {
+			t.ActionButton().Label(t.Action).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
+					s.Radius(float32(tok.ControlRadius)),
+					s.FontSize(float32(tok.TextMeta)),
+					s.FontWeight(s.Semibold),
+					s.TextColor(tok.Accent),
+					s.Cursor(s.CursorPointer),
+					s.Hover(s.Background(tok.GhostHover)),
+				)
+			})).Children(func() {
+				ui.Text(t.Action)
+			})
+		}
+
+		t.CloseButton().Label("Dismiss").Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+			return s.Of(
+				s.Padding(float32(tok.Spacing4)),
+				s.Radius(float32(tok.ControlRadius)),
+				s.Cursor(s.CursorPointer),
+				s.Hover(s.Background(tok.GhostHover)),
+			)
+		})).Children(func() {
+			IconBoxSized(lucide.X(), Tokens().IconSm, Tokens().TextMuted)
+		})
+	})
+}
+
+// PushToast posts a structured Toast to the current window context.
+func PushToast(t ui.Toast) string {
+	if c := ui.Current(); c != nil {
+		return c.AddToast(t)
+	}
+	return ""
+}
+
+// ToastMessage posts a short informational toast message to the current window context.
+func ToastMessage(message string) {
+	if c := ui.Current(); c != nil {
+		c.Toast(message)
+	}
+}

@@ -1,0 +1,737 @@
+// Package tokens defines AsterUI's 90/10 monochrome paper design system:
+// color tokens, strict 4px spacing grid, density tiers, four corner radii,
+// typography scale, even icon sizes, scientific categorical palettes, and
+// ui.Theme builders for MyGo v1.0.0-beta.4.
+package tokens
+
+import (
+	"math"
+	"strings"
+	"sync"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// Preset identifies a surface paper palette.
+type Preset = string
+
+const (
+	PresetPaper Preset = "paper" // Pure white editorial paper + subtle monochrome contrast
+	PresetZinc  Preset = "zinc"  // Achromatic cool silver-zinc canvas + crisp white surfaces
+	PresetWarm  Preset = "warm"  // Classic warm laboratory paper (#f7f6f3 / #171614)
+)
+
+// Density identifies the spacing density tier.
+type Density = string
+
+const (
+	DensityCompact     Density = "compact"
+	DensityDefault     Density = "default"
+	DensityComfortable Density = "comfortable"
+)
+
+var (
+	cfgMu           sync.RWMutex
+	activePreset          = PresetPaper
+	activeGlass           = true
+	activeDensity         = DensityDefault
+	activeTextScale float32
+	activeSysScale  float32 = 1.0
+	activeHighContrast bool
+)
+
+// SetActiveLook configures the active surface preset ("paper" | "zinc" | "warm")
+// and whether Liquid Glass refractive surfaces are enabled.
+func SetActiveLook(preset Preset, liquidGlass bool) {
+	p := normalizePreset(preset)
+	cfgMu.Lock()
+	activePreset = p
+	activeGlass = liquidGlass
+	cfgMu.Unlock()
+}
+
+// ActiveLook returns the currently active preset and Liquid Glass toggle.
+func ActiveLook() (preset Preset, liquidGlass bool) {
+	cfgMu.RLock()
+	p, g := activePreset, activeGlass
+	cfgMu.RUnlock()
+	return p, g
+}
+
+// SetActiveDensity updates the active UI spacing density tier.
+func SetActiveDensity(density Density) {
+	d := NormalizeDensity(density)
+	cfgMu.Lock()
+	activeDensity = d
+	cfgMu.Unlock()
+}
+
+// ActiveDensity returns the active UI spacing density tier.
+func ActiveDensity() Density {
+	cfgMu.RLock()
+	d := activeDensity
+	cfgMu.RUnlock()
+	return NormalizeDensity(d)
+}
+
+// NormalizeDensity normalizes a density string to compact, default, or comfortable.
+func NormalizeDensity(density string) Density {
+	switch strings.ToLower(strings.TrimSpace(density)) {
+	case DensityCompact:
+		return DensityCompact
+	case DensityComfortable:
+		return DensityComfortable
+	default:
+		return DensityDefault
+	}
+}
+
+// SetTextScale configures user-selected in-app text scale (0 = follow OS).
+func SetTextScale(scale float32) {
+	if scale < 0 {
+		scale = 0
+	}
+	cfgMu.Lock()
+	activeTextScale = scale
+	cfgMu.Unlock()
+}
+
+// TextScale returns the configured user text scale (0 = follow OS).
+func TextScale() float32 {
+	cfgMu.RLock()
+	sc := activeTextScale
+	cfgMu.RUnlock()
+	return sc
+}
+
+// SetSystemTextScale records the OS accessibility text scale reported by MyGo
+// so token sizing stays in lockstep without double-scaling.
+func SetSystemTextScale(scale float32) {
+	if scale <= 0 {
+		scale = 1.0
+	}
+	if scale < 0.80 {
+		scale = 0.80
+	} else if scale > 2.0 {
+		scale = 2.0
+	}
+	cfgMu.Lock()
+	activeSysScale = scale
+	cfgMu.Unlock()
+}
+
+// EffectiveScale returns the single unified scale factor applied across
+// typography, icons, spacing, and control heights.
+func EffectiveScale() float32 {
+	cfgMu.RLock()
+	userScale := activeTextScale
+	sysScale := activeSysScale
+	cfgMu.RUnlock()
+	if userScale > 0 {
+		if userScale < 0.85 {
+			return 0.85
+		}
+		if userScale > 1.50 {
+			return 1.50
+		}
+		return userScale
+	}
+	if sysScale > 0 {
+		return sysScale
+	}
+	return 1.0
+}
+
+func normalizePreset(preset string) Preset {
+	switch strings.ToLower(strings.TrimSpace(preset)) {
+	case PresetZinc:
+		return PresetZinc
+	case PresetWarm:
+		return PresetWarm
+	default:
+		return PresetPaper
+	}
+}
+
+// ParseHexColor parses a #RGB, #RRGGBB, or #RRGGBBAA hex color string cleanly.
+func ParseHexColor(raw string) (s.Color, bool) {
+	c, err := s.ParseHex(strings.TrimSpace(raw))
+	if err != nil {
+		return s.Transparent, false
+	}
+	return c, true
+}
+
+// MixColor linearly interpolates between c0 and c1 in sRGB space.
+func MixColor(c0, c1 s.Color, frac float32) s.Color {
+	return c0.Mix(c1, frac)
+}
+
+// Tokens holds the complete AsterUI design token set for a given appearance,
+// preset, density, and scale.
+type Tokens struct {
+	Preset      Preset
+	Density     Density
+	LiquidGlass bool
+	Dark        bool
+
+	// 90/10 monochrome paper surfaces
+	Canvas       s.Color
+	Surface      s.Color
+	Elevated     s.Color
+	RecessedWell s.Color
+	SelectedRow  s.Color
+
+	// Text hierarchy
+	Text            s.Color
+	TextMuted       s.Color
+	TextPlaceholder s.Color
+	TextDisabled    s.Color
+
+	// Borders & optical rims
+	Border            s.Color
+	BorderSubtle      s.Color
+	BorderStrong      s.Color
+	BorderFocused     s.Color
+	BorderSelected    s.Color
+	BorderDisabled    s.Color
+	TopHighlight      s.Color
+	SpecularRim       s.Color
+	SpecularRimTop    s.Color
+	SpecularRimBottom s.Color
+	HairlineDivider   s.Color
+	InsetShadow       s.Color
+	ShadowAmbient     s.Color
+	ShadowColor       s.Color
+	Scrim             s.Color
+	MaskSolid         s.Color
+
+	// Accent (10% ink contrast)
+	Accent       s.Color
+	AccentHover  s.Color
+	AccentSoftBg s.Color
+	AccentText   s.Color
+
+	// Semantic status signals
+	Success     s.Color
+	Warning     s.Color
+	Danger      s.Color
+	SuccessBg   s.Color
+	SuccessText s.Color
+	WarningBg   s.Color
+	WarningText s.Color
+	DangerBg    s.Color
+	DangerText  s.Color
+	NeutralBg   s.Color
+	NeutralText s.Color
+	InfoBg      s.Color
+	InfoText    s.Color
+	CodeBg      s.Color
+
+	// Interactive element states
+	ElementBg       s.Color
+	ElementHover    s.Color
+	ElementActive   s.Color
+	ElementSelected s.Color
+	ElementDisabled s.Color
+	GhostHover      s.Color
+	GhostActive     s.Color
+	GhostSelected   s.Color
+	DropTargetBg    s.Color
+	DropTargetBorder s.Color
+
+	// Chrome & card aliases
+	RailBackground    s.Color
+	SidebarBackground s.Color
+	CardBackground    s.Color
+	CardBorder        s.Color
+
+	// Strict 4px spacing grid
+	Spacing4  int
+	Spacing8  int
+	Spacing12 int
+	Spacing16 int
+	Spacing20 int
+	Spacing24 int
+	Spacing32 int
+	Spacing48 int
+
+	// Typography scale
+	TextPage    int
+	TextSection int
+	TextBody    int
+	TextData    int
+	TextMeta    int
+
+	// Even icon sizes + 24px optical alignment box
+	IconSm      int
+	IconMd      int
+	IconLg      int
+	IconBoxSize int
+
+	// Control metrics (aligned to 4px grid)
+	ButtonHeight int
+	InputHeight  int
+	RowHeight    int
+
+	// Four corner radii
+	ControlRadius int
+	PanelRadius   int
+	DialogRadius  int
+	PillRadius    int
+
+	spaceUnit float32
+}
+
+// Space returns n units of the 4px spacing grid (scaled by density and EffectiveScale,
+// and always snapped to a multiple of 4px for n > 0).
+func (t Tokens) Space(n float32) float32 {
+	if n <= 0 {
+		return 0
+	}
+	unit := t.spaceUnit
+	if unit <= 0 {
+		unit = 4
+	}
+	return float32(snap4px(n*unit, 4))
+}
+
+// ConcentricRadius computes the optically matched inner corner radius for a child
+// inset by pad DIPs inside a container with radius outer: max(2, outer - pad),
+// or 0 when outer <= 0.
+func ConcentricRadius(outer, pad float32) float32 {
+	if outer <= 0 {
+		return 0
+	}
+	if pad < 0 {
+		pad = 0
+	}
+	r := outer - pad
+	if r < 2 {
+		return 2
+	}
+	return r
+}
+
+// InnerRadius returns ConcentricRadius for integer outer radius and inset padding.
+func (t Tokens) InnerRadius(outer, pad int) float32 {
+	return ConcentricRadius(float32(outer), float32(pad))
+}
+
+// InnerControlRadius returns the concentric radius nested inside ControlRadius by pad.
+func (t Tokens) InnerControlRadius(pad int) float32 {
+	return ConcentricRadius(float32(t.ControlRadius), float32(pad))
+}
+
+// InnerPanelRadius returns the concentric radius nested inside PanelRadius by pad.
+func (t Tokens) InnerPanelRadius(pad int) float32 {
+	return ConcentricRadius(float32(t.PanelRadius), float32(pad))
+}
+
+// InnerDialogRadius returns the concentric radius nested inside DialogRadius by pad.
+func (t Tokens) InnerDialogRadius(pad int) float32 {
+	return ConcentricRadius(float32(t.DialogRadius), float32(pad))
+}
+
+func scaleToken(base int, scale float32, minVal int) int {
+	if scale <= 0 || scale == 1 {
+		return base
+	}
+	v := int(math.Round(float64(base) * float64(scale)))
+	if v < minVal {
+		return minVal
+	}
+	return v
+}
+
+func scaleEvenToken(base int, scale float32, minVal int) int {
+	v := scaleToken(base, scale, minVal)
+	if v%2 != 0 {
+		v++
+	}
+	if v < minVal {
+		return minVal
+	}
+	return v
+}
+
+func snap4px(raw float32, minVal int) int {
+	v := ((int(math.Round(float64(raw))) + 2) / 4) * 4
+	if v < minVal {
+		return minVal
+	}
+	return v
+}
+
+func scaleGridToken(base int, scale float32, minVal int) int {
+	raw := float32(base)
+	if scale > 0 && scale != 1 {
+		raw *= scale
+	}
+	return snap4px(raw, minVal)
+}
+
+// TokensFor returns the full design token set for an explicit preset, dark flag,
+// and Liquid Glass toggle using the active density and EffectiveScale().
+func TokensFor(preset Preset, dark, liquidGlass bool) Tokens {
+	return TokensForConfig(preset, ActiveDensity(), dark, liquidGlass, EffectiveScale())
+}
+
+// TokensForConfig constructs Tokens deterministically from explicit configuration.
+func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, scale float32) Tokens {
+	p := normalizePreset(preset)
+	d := NormalizeDensity(density)
+	if scale <= 0 {
+		scale = 1.0
+	}
+
+	sp8, sp12, sp16, sp20, sp24, sp32, sp48 := 8, 12, 16, 20, 24, 32, 48
+	btnH, inpH, rowH := 32, 32, 36
+	spaceUnit := float32(4.0) * scale
+	switch d {
+	case DensityCompact:
+		sp8, sp12, sp16, sp20, sp24, sp32, sp48 = 4, 8, 12, 16, 20, 24, 40
+		btnH, inpH, rowH = 28, 28, 32
+		spaceUnit = float32(3.0) * scale
+	case DensityComfortable:
+		sp8, sp12, sp16, sp20, sp24, sp32, sp48 = 12, 16, 20, 24, 28, 36, 56
+		btnH, inpH, rowH = 36, 36, 40
+		spaceUnit = float32(5.0) * scale
+	}
+
+	t := Tokens{
+		Preset:        p,
+		Density:       d,
+		LiquidGlass:   liquidGlass,
+		Dark:          dark,
+		Spacing4:      4,
+		Spacing8:      scaleGridToken(sp8, scale, 4),
+		Spacing12:     scaleGridToken(sp12, scale, 8),
+		Spacing16:     scaleGridToken(sp16, scale, 12),
+		Spacing20:     scaleGridToken(sp20, scale, 16),
+		Spacing24:     scaleGridToken(sp24, scale, 16),
+		Spacing32:     scaleGridToken(sp32, scale, 24),
+		Spacing48:     scaleGridToken(sp48, scale, 36),
+		TextPage:      scaleToken(26, scale, 20),
+		TextSection:   scaleToken(18, scale, 15),
+		TextBody:      scaleToken(15, scale, 13),
+		TextData:      scaleToken(14, scale, 12),
+		TextMeta:      scaleToken(13, scale, 11),
+		IconSm:        scaleEvenToken(16, scale, 14),
+		IconMd:        scaleEvenToken(18, scale, 16),
+		IconLg:        scaleEvenToken(20, scale, 18),
+		IconBoxSize:   scaleGridToken(24, scale, 24),
+		ButtonHeight:  scaleGridToken(btnH, scale, 28),
+		InputHeight:   scaleGridToken(inpH, scale, 28),
+		RowHeight:     scaleGridToken(rowH, scale, 28),
+		ControlRadius: 6,
+		PanelRadius:   12,
+		DialogRadius:  14,
+		PillRadius:    999,
+		spaceUnit:     spaceUnit,
+	}
+
+	switch p {
+	case PresetWarm:
+		if dark {
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#171614"), s.Hex("#1e1d1a"), s.Hex("#242320")
+			t.RecessedWell = s.Hex("#12110f")
+			t.SelectedRow = s.Hex("#2c2a25")
+			t.Border, t.BorderStrong = s.Hex("#37352f"), s.Hex("#4a473f")
+			t.Text, t.TextMuted = s.Hex("#f2efe9"), s.Hex("#a9a49a")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#f2efe9"), s.Hex("#ffffff"), s.Hex("#171614")
+			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#eab354"), s.Hex("#e79a9c")
+			t.RailBackground, t.SidebarBackground = t.Canvas, t.Canvas
+		} else {
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#f7f6f3"), s.Hex("#ffffff"), s.Hex("#faf9f7")
+			t.RecessedWell = s.Hex("#efede7")
+			t.SelectedRow = s.Hex("#edeae3")
+			t.Border, t.BorderStrong = s.Hex("#e7e3db"), s.Hex("#d6d0c5")
+			t.Text, t.TextMuted = s.Hex("#1c1b18"), s.Hex("#5f5a52")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#262420"), s.Hex("#1c1b18"), s.Hex("#ffffff")
+			t.Success, t.Warning, t.Danger = s.Hex("#2f7a4f"), s.Hex("#b8670e"), s.Hex("#a3373a")
+			t.RailBackground, t.SidebarBackground = s.Hex("#f1efea"), s.Hex("#f1efea")
+		}
+	case PresetZinc:
+		if dark {
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#0f1115"), s.Hex("#16181e"), s.Hex("#1e2129")
+			t.RecessedWell = s.Hex("#0b0c10")
+			t.SelectedRow = s.Hex("#262a34")
+			t.Border, t.BorderStrong = s.Hex("#262a35"), s.Hex("#383e4d")
+			t.Text, t.TextMuted = s.Hex("#f3f4f6"), s.Hex("#9ca3af")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#e5e7eb"), s.Hex("#f3f4f6"), s.Hex("#0f1115")
+			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#f0a52b"), s.Hex("#ed939b")
+			t.RailBackground, t.SidebarBackground = s.Hex("#0c0d10"), s.Hex("#12141a")
+		} else {
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#f4f5f7"), s.Hex("#ffffff"), s.Hex("#eceef2")
+			t.RecessedWell = s.Hex("#e8eaef")
+			t.SelectedRow = s.Hex("#e5e7ec")
+			t.Border, t.BorderStrong = s.Hex("#e2e5ec"), s.Hex("#cbd0da")
+			t.Text, t.TextMuted = s.Hex("#111827"), s.Hex("#5c6370")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#1f2430"), s.Hex("#111827"), s.Hex("#ffffff")
+			t.Success, t.Warning, t.Danger = s.Hex("#18794e"), s.Hex("#c87010"), s.Hex("#c03641")
+			t.RailBackground, t.SidebarBackground = s.Hex("#eff1f4"), s.Hex("#f1f2f5")
+		}
+	default: // PresetPaper: 90/10 monochrome graphite paper + restrained ink accent
+		if dark {
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#111214"), s.Hex("#17181b"), s.Hex("#202226")
+			t.RecessedWell = s.Hex("#0d0e10")
+			t.SelectedRow = s.Hex("#282b31")
+			t.Border, t.BorderStrong = s.Hex("#272a30"), s.Hex("#3a3e47")
+			t.Text, t.TextMuted = s.Hex("#f4f4f5"), s.Hex("#9a9ca6")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#f4f4f5"), s.Hex("#e4e4e7"), s.Hex("#111214")
+			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#f0a52b"), s.Hex("#f08e96")
+			t.RailBackground, t.SidebarBackground = s.Hex("#0d0e10"), s.Hex("#131417")
+		} else {
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#ffffff"), s.Hex("#ffffff"), s.Hex("#f4f4f5")
+			t.RecessedWell = s.Hex("#f0f0f3")
+			t.SelectedRow = s.Hex("#eaeaef")
+			t.Border, t.BorderStrong = s.Hex("#e4e4e7"), s.Hex("#d4d4d8")
+			t.Text, t.TextMuted = s.Hex("#18181b"), s.Hex("#6b6b73")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#18181b"), s.Hex("#27272a"), s.Hex("#ffffff")
+			t.Success, t.Warning, t.Danger = s.Hex("#16794b"), s.Hex("#c87010"), s.Hex("#c23643")
+			t.RailBackground, t.SidebarBackground = s.Hex("#f7f7f8"), s.Hex("#f8f8fa")
+		}
+	}
+	return populateAliases(t)
+}
+
+func populateAliases(t Tokens) Tokens {
+	t.CardBackground, t.CardBorder = t.Elevated, t.Border
+	if t.Dark {
+		t.BorderSubtle = s.RGBA(255, 255, 255, 0.08)
+		t.TopHighlight = s.RGBA(255, 255, 255, 0.07)
+		t.SpecularRim = s.RGBA(255, 255, 255, 0.08)
+		t.SpecularRimTop = s.RGBA(255, 253, 248, 0.15)
+		t.SpecularRimBottom = s.RGBA(255, 255, 255, 0.03)
+		t.InsetShadow = s.RGBA(0, 0, 0, 0.48)
+		t.HairlineDivider = s.RGBA(255, 255, 255, 0.08)
+		t.ShadowAmbient = s.RGBA(0, 0, 0, 0.36)
+		t.Scrim = s.RGBA(0, 0, 0, 0.56)
+		t.ShadowColor = s.RGBA(0, 0, 0, 0.50)
+		t.ElementBg = t.Elevated
+		t.ElementHover = t.SelectedRow
+		t.ElementActive = t.BorderStrong.Alpha(0.55)
+		t.ElementSelected = t.SelectedRow
+		t.ElementDisabled = t.Elevated.Alpha(0.45)
+		t.GhostHover = s.RGBA(255, 255, 255, 0.06)
+		t.GhostActive = s.RGBA(255, 255, 255, 0.11)
+		t.GhostSelected = t.Accent.Alpha(0.18)
+		t.TextPlaceholder = t.TextMuted.Alpha(0.72)
+		t.TextDisabled = t.TextMuted.Alpha(0.48)
+		t.DropTargetBg = t.Accent.Alpha(0.16)
+		t.DropTargetBorder = t.Accent.Alpha(0.75)
+	} else {
+		t.BorderSubtle = t.Border.Alpha(0.65)
+		t.TopHighlight = s.Transparent
+		t.SpecularRim = s.RGBA(255, 255, 255, 0.65)
+		t.SpecularRimTop = s.RGBA(255, 255, 255, 0.85)
+		t.SpecularRimBottom = t.Border.Alpha(0.75)
+		t.InsetShadow = s.RGBA(15, 23, 42, 0.09)
+		t.HairlineDivider = t.Border.Alpha(0.55)
+		t.ShadowAmbient = s.RGBA(15, 23, 42, 0.08)
+		t.Scrim = s.RGBA(0, 0, 0, 0.28)
+		t.ShadowColor = s.RGBA(0, 0, 0, 0.18)
+		t.ElementBg = t.Elevated
+		t.ElementHover = t.SelectedRow
+		t.ElementActive = t.BorderStrong.Alpha(0.42)
+		t.ElementSelected = t.SelectedRow
+		t.ElementDisabled = t.Elevated.Alpha(0.55)
+		t.GhostHover = s.RGBA(15, 23, 42, 0.045)
+		t.GhostActive = s.RGBA(15, 23, 42, 0.085)
+		t.GhostSelected = t.Accent.Alpha(0.12)
+		t.TextPlaceholder = t.TextMuted.Alpha(0.75)
+		t.TextDisabled = t.TextMuted.Alpha(0.45)
+		t.DropTargetBg = t.Accent.Alpha(0.10)
+		t.DropTargetBorder = t.Accent.Alpha(0.65)
+	}
+	t.MaskSolid = s.RGB(0, 0, 0)
+	t.BorderFocused = t.Accent
+	t.BorderSelected = t.Accent
+	t.BorderDisabled = t.BorderSubtle
+	t.SuccessBg, t.SuccessText = t.Surface, t.Success
+	t.WarningBg, t.WarningText = t.Surface, t.Warning
+	t.DangerBg, t.DangerText = t.Surface, t.Danger
+	t.NeutralBg, t.NeutralText = t.Surface, t.TextMuted
+	t.AccentSoftBg = t.SelectedRow
+	t.InfoBg, t.InfoText = t.Elevated, t.Accent
+	t.CodeBg = t.Elevated
+	return t
+}
+
+// LightTokens returns Tokens for the active preset in light mode.
+func LightTokens() Tokens {
+	p, g := ActiveLook()
+	return TokensFor(p, false, g)
+}
+
+// DarkTokens returns Tokens for the active preset in dark mode.
+func DarkTokens() Tokens {
+	p, g := ActiveLook()
+	return TokensFor(p, true, g)
+}
+
+// GetTokens returns the Tokens matching th's appearance.
+func GetTokens(th *ui.Theme) Tokens {
+	if th != nil && th.Dark {
+		return DarkTokens()
+	}
+	return LightTokens()
+}
+
+// LightTheme returns the AsterUI *ui.Theme for light mode using the active look.
+func LightTheme() *ui.Theme {
+	p, g := ActiveLook()
+	return ThemeFor(p, false, g)
+}
+
+// DarkTheme returns the AsterUI *ui.Theme for dark mode using the active look.
+func DarkTheme() *ui.Theme {
+	p, g := ActiveLook()
+	return ThemeFor(p, true, g)
+}
+
+// Theme returns the AsterUI *ui.Theme for the given appearance.
+func Theme(dark bool) *ui.Theme {
+	if dark {
+		return DarkTheme()
+	}
+	return LightTheme()
+}
+
+// ThemeFor constructs a *ui.Theme for the specified preset, dark mode, and Liquid Glass setting.
+func ThemeFor(preset Preset, dark, liquidGlass bool) *ui.Theme {
+	return applyTokensToTheme(TokensFor(preset, dark, liquidGlass))
+}
+
+func applyTokensToTheme(c Tokens) *ui.Theme {
+	var t *ui.Theme
+	if c.Dark {
+		t = ui.DarkTheme()
+	} else {
+		t = ui.LightTheme()
+	}
+	t.Dark = c.Dark
+	t.Background = c.Canvas
+	t.Surface = c.Surface
+	t.SurfaceHover = c.Elevated
+	t.SurfacePressed = c.SelectedRow
+	t.Border = c.Border
+	t.BorderStrong = c.BorderStrong
+	t.Text = c.Text
+	t.TextMuted = c.TextMuted
+	t.Accent = c.Accent
+	t.AccentHover = c.AccentHover
+	t.AccentPressed = c.AccentHover
+	t.AccentText = c.AccentText
+	t.InactiveAccent = c.TextMuted
+	t.Danger = c.Danger
+	t.Warning = c.Warning
+	t.Success = c.Success
+	t.Selection = c.Accent.Alpha(0.18)
+	t.Focus = c.Accent.Alpha(0.55)
+	t.Scrollbar = c.Text.Alpha(0.28)
+	t.Inverse = c.Text
+	t.InverseText = c.Canvas
+	t.FocusRingWidth = 2
+	t.FocusRingOffset = 1
+	t.Radius = float32(c.ControlRadius)
+	if c.TextBody > 0 {
+		t.FontSize = float32(c.TextBody)
+	}
+	t.Spacing = 4
+	return t
+}
+
+// WindowTheme builds a *ui.Theme aligned with the host context's appearance,
+// OS text scale, and high-contrast preference without double-scaling.
+func WindowTheme(c *ui.Context) *ui.Theme {
+	p := c.Preferences()
+	if p.TextScale > 0 {
+		SetSystemTextScale(p.TextScale)
+	} else {
+		SetSystemTextScale(1.0)
+	}
+	dark := false
+	if cur := c.Theme(); cur != nil {
+		dark = cur.Dark
+	}
+	t := Theme(dark)
+	if p.HighContrast {
+		t.Border = t.Border.Mix(t.Text, 0.45)
+		t.BorderStrong = t.BorderStrong.Mix(t.Text, 0.45)
+		t.TextMuted = t.TextMuted.Mix(t.Text, 0.40)
+		t.Scrollbar = t.Scrollbar.Alpha(1.6)
+	}
+	return t
+}
+
+// Apply installs the AsterUI theme onto c for the current window.
+func Apply(c *ui.Context) {
+	c.SetTheme(WindowTheme(c))
+}
+
+// ApplyThemes registers AsterUI's light and dark themes onto c so the window
+// automatically follows OS appearance switches.
+func ApplyThemes(c *ui.Context) {
+	c.SetThemes(LightTheme(), DarkTheme())
+}
+
+// CategoricalPalette returns an 8-color accessible scientific categorical palette
+// for distinguishing samples, replicates, orthogonal factors, and groups.
+func CategoricalPalette(dark bool) []s.Color {
+	if dark {
+		return []s.Color{
+			s.Hex("#6b9cff"), // Cobalt
+			s.Hex("#72c997"), // Emerald
+			s.Hex("#e3b354"), // Amber
+			s.Hex("#b28dff"), // Violet
+			s.Hex("#f07c8b"), // Coral
+			s.Hex("#57c5c2"), // Teal
+			s.Hex("#8c9ae8"), // Indigo
+			s.Hex("#d6986a"), // Terracotta
+		}
+	}
+	return []s.Color{
+		s.Hex("#3b6fd8"), // Cobalt
+		s.Hex("#2f7a4f"), // Emerald
+		s.Hex("#c47f17"), // Amber
+		s.Hex("#7a49c4"), // Violet
+		s.Hex("#c94a5a"), // Coral
+		s.Hex("#1b8a88"), // Teal
+		s.Hex("#5d6bb8"), // Indigo
+		s.Hex("#9e6235"), // Terracotta
+	}
+}
+
+// CategoricalColor maps an arbitrary label deterministically onto CategoricalPalette.
+func CategoricalColor(key string, dark bool) s.Color {
+	palette := CategoricalPalette(dark)
+	if len(palette) == 0 {
+		return Theme(dark).Accent
+	}
+	idx := 0
+	for _, r := range key {
+		idx = (idx*31 + int(r)) % len(palette)
+	}
+	if idx < 0 {
+		idx = -idx
+	}
+	return palette[idx]
+}
+
+// GradientRampColor returns a monotonic sequential color along [0, 1]
+// (used by concentration / numeric factor heatmaps).
+func GradientRampColor(tNorm float64, dark bool) s.Color {
+	if tNorm < 0 {
+		tNorm = 0
+	}
+	if tNorm > 1 {
+		tNorm = 1
+	}
+	if dark {
+		return s.Hex("#1e293b").Mix(s.Hex("#60a5fa"), float32(tNorm))
+	}
+	return s.Hex("#dbeafe").Mix(s.Hex("#1d4ed8"), float32(tNorm))
+}

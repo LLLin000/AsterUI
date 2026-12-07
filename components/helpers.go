@@ -1,0 +1,143 @@
+// Package components provides AsterUI's native MyGo v1.0.0-beta.4 UI controls,
+// overlays, and data views styled with asterui/tokens, asterui/motion, and
+// asterui/icons/lucide.
+package components
+
+import (
+	"math"
+	"strconv"
+	"strings"
+
+	"github.com/LLLin000/asterui/tokens"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// Package-level LightDark pairs for MyGo APIs that accept a static style.Color
+// rather than a reactive color binding (List/Table selection, Dividers Rules).
+var (
+	ldSelectedRow = s.LightDark(
+		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, false, false, 1).SelectedRow,
+		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, true, false, 1).SelectedRow,
+	)
+	ldText = s.LightDark(
+		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, false, false, 1).Text,
+		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, true, false, 1).Text,
+	)
+	ldBorderSubtle = s.LightDark(
+		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, false, false, 1).BorderSubtle,
+		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, true, false, 1).BorderSubtle,
+	)
+	ldTableStripe = s.LightDark(
+		s.RGBA(15, 23, 42, 0.025),
+		s.RGBA(255, 255, 255, 0.025),
+	)
+)
+
+// Tokens returns the AsterUI Tokens matching the current window's theme,
+// falling back to LightTokens when called outside a window context.
+func Tokens() tokens.Tokens {
+	if c := ui.Current(); c != nil {
+		return tokens.GetTokens(c.Theme())
+	}
+	return tokens.LightTokens()
+}
+
+// themeStyle binds a style builder to the current window theme so components
+// automatically re-style on light/dark switches while keeping state layers
+// (Hover, Pressed, Checked, Disabled) constant inside each evaluated bundle.
+func themeStyle(fn func(tok tokens.Tokens) s.Attr) s.Attr {
+	return s.Dynamic(func() s.Attr {
+		return fn(Tokens())
+	})
+}
+
+// IconBox renders an SVG icon centered inside a fixed 24x24 optical alignment box
+// at IconMd (18px) size, optionally tinted with color.
+func IconBox(icon *ui.SVG, color ...s.Color) ui.Element {
+	return IconBoxSized(icon, Tokens().IconMd, color...)
+}
+
+// IconBoxSized renders an SVG icon at size px centered inside the IconBoxSize (24x24)
+// optical alignment box, optionally tinted with color.
+func IconBoxSized(icon *ui.SVG, size int, color ...s.Color) ui.Element {
+	tok := Tokens()
+	box := ui.Box().BaseStyle(
+		s.Width(float32(tok.IconBoxSize)),
+		s.Height(float32(tok.IconBoxSize)),
+		s.Align(s.Center),
+		s.Justify(s.Center),
+		s.NoShrink(true),
+	)
+	if icon == nil {
+		return box
+	}
+	box.Children(func() {
+		attrs := []s.Attr{
+			s.Width(float32(size)),
+			s.Height(float32(size)),
+			s.NoShrink(true),
+		}
+		if len(color) > 0 && color[0].IsSet() {
+			attrs = append(attrs, s.TextColor(color[0]))
+		}
+		ui.Icon(icon).Style(attrs...)
+	})
+	return box
+}
+
+// HairlineDivider renders a 1px horizontal hairline separator using BorderSubtle.
+func HairlineDivider() ui.Element {
+	return ui.Divider().BaseStyle(
+		s.Height(1),
+		s.NoShrink(true),
+	).Style(
+		themeStyle(func(tok tokens.Tokens) s.Attr {
+			return s.Background(tok.BorderSubtle)
+		}),
+	)
+}
+
+func firstOr[T any](vals []T, fallback T) T {
+	if len(vals) > 0 {
+		return vals[0]
+	}
+	return fallback
+}
+
+func stepDecimals(step float64) int {
+	if step <= 0 {
+		return 0
+	}
+	raw := strconv.FormatFloat(step, 'f', -1, 64)
+	if idx := strings.IndexByte(raw, '.'); idx >= 0 {
+		return len(raw) - idx - 1
+	}
+	return 0
+}
+
+func clampStep(v, lo, hi, step float64) float64 {
+	if hi < lo {
+		hi = lo
+	}
+	if v < lo {
+		v = lo
+	}
+	if v > hi {
+		v = hi
+	}
+	if step > 0 {
+		dec := stepDecimals(step)
+		pow := math.Pow(10, float64(dec))
+		snapped := lo + math.Round((v-lo)/step)*step
+		snapped = math.Round(snapped*pow) / pow
+		if snapped < lo {
+			snapped = lo
+		}
+		if snapped > hi {
+			snapped = hi
+		}
+		return snapped
+	}
+	return v
+}
