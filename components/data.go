@@ -45,6 +45,11 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, colum
 				)
 			}))
 		})
+	if tb.Rows != nil {
+		tb.Rows.SelectionColor(ldSelectedRow).
+			SelectionTextColor(ldText).
+			RowStyle(s.Radius(float32(tok.ControlRadius)))
+	}
 	tb.Style(themeStyle(func(tok tokens.Tokens) s.Attr {
 		return s.Of(
 			s.Background(tok.Surface),
@@ -105,9 +110,12 @@ func Tree[T any, K comparable, V ui.ListValue[T]](roots V, key func(T) K, childr
 			}
 		})
 	}).RowHeight(float32(tok.RowHeight))
-	tr.SelectionColor(ldSelectedRow).SelectionTextColor(ldText)
+	tr.RowStyle(s.Radius(float32(tok.ControlRadius))).
+		SelectionColor(ldSelectedRow).
+		SelectionTextColor(ldText)
 	tr.Style(themeStyle(func(tok tokens.Tokens) s.Attr {
 		return s.Of(
+			s.Padding(float32(tok.Spacing4)),
 			s.Background(tok.Surface),
 			s.Radius(float32(tok.PanelRadius)),
 		)
@@ -118,14 +126,14 @@ func Tree[T any, K comparable, V ui.ListValue[T]](roots V, key func(T) K, childr
 // Split builds a horizontal split pane backed by ui.Split.
 func Split(size *ui.Signal[float32], first, second func()) *ui.SplitElement {
 	sp := ui.Split(size, first, second)
-	sp.BaseStyle(s.Width(s.Fill), s.Height(s.Fill))
+	sp.Style(s.Width(s.Fill), s.Height(s.Fill))
 	return sp
 }
 
 // SplitVertical builds a vertical split pane backed by ui.SplitVertical.
 func SplitVertical(size *ui.Signal[float32], first, second func()) *ui.SplitElement {
 	sp := ui.SplitVertical(size, first, second)
-	sp.BaseStyle(s.Width(s.Fill), s.Height(s.Fill))
+	sp.Style(s.Width(s.Fill), s.Height(s.Fill))
 	return sp
 }
 

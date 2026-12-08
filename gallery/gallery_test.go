@@ -168,6 +168,48 @@ func TestGalleryEnvOverridesAndNavigation(t *testing.T) {
 	}
 }
 
+func TestGalleryDataSectionNewPresets(t *testing.T) {
+	tt := ui.NewTesterWith(func() {
+		App(Options{Section: SectionData, Dark: boolPtr(false)})
+	}, 1360, 900, ui.TesterOptions{Dark: false})
+	tt.Advance(250 * time.Millisecond)
+	assertNoUntracked(t, tt)
+
+	if !tt.HasText("90/10 Paper Plot (ui/chart)") {
+		t.Fatal("expected ui/chart 90/10 Paper Plot card in Data section")
+	}
+
+	// Hover PreviewCard opens after 0.6s delay
+	if err := tt.Hover("Hover PreviewCard"); err != nil {
+		t.Fatalf("hover Hover PreviewCard: %v", err)
+	}
+	tt.Advance(650 * time.Millisecond)
+	assertNoUntracked(t, tt)
+	if !tt.HasText("Protocol P-042") {
+		t.Fatal("expected PreviewCard content after hover delay")
+	}
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
+	tt.Advance(350 * time.Millisecond)
+
+	// Command Palette opens, filters, and executes navigation
+	if err := tt.Click("Command Palette"); err != nil {
+		t.Fatalf("click Command Palette: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	assertNoUntracked(t, tt)
+	if !tt.HasText("Go to Motion & Craft") {
+		t.Fatal("expected Command Palette items when opened")
+	}
+	tt.Type("Motion & Craft")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Advance(250 * time.Millisecond)
+	assertNoUntracked(t, tt)
+	if !tt.HasText("Elevation Hierarchy, TopLitBorder & RecessedWell") {
+		t.Fatal("expected Command Palette selection to navigate to Craft section")
+	}
+}
+
 func TestExportGalleryScreenshots(t *testing.T) {
 	outDir := os.Getenv("ASTERUI_EXPORT_SHOTS")
 	if outDir == "" {
@@ -186,6 +228,8 @@ func TestExportGalleryScreenshots(t *testing.T) {
 		{"gallery_tokens_light.png", 1360, 900, SectionTokens, false},
 		{"gallery_craft_dark.png", 1360, 900, SectionCraft, true},
 		{"gallery_components_light.png", 1360, 900, SectionComponents, false},
+		{"gallery_data_light.png", 1360, 900, SectionData, false},
+		{"gallery_data_dark.png", 1360, 900, SectionData, true},
 		{"gallery_mobile_spec.png", 402, 874, SectionMobile, false},
 	}
 

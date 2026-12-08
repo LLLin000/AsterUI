@@ -252,6 +252,34 @@ func TestScrubNumberDragAndInlineEdit(t *testing.T) {
 	if commits != 2 || committedFrom != 20 || committedTo != 42 {
 		t.Fatalf("after inline edit OnCommit = (count=%d, from=%g, to=%g), want (2, 20, 42)", commits, committedFrom, committedTo)
 	}
+
+	// Shift = 10x step: 4px drag -> +10 steps => 52.
+	box, ok = tt.Find("Conc 42 mM")
+	if !ok {
+		t.Fatalf("missing updated scrub pill, texts=%v", tt.Texts())
+	}
+	p := box.Center()
+	tt.PressButton(p, 0, 1)
+	tt.HoldModifiers(ui.Shift)
+	tt.MoveTo(ui.Point{X: p.X + 4, Y: p.Y})
+	if val.Peek() != 52 {
+		t.Fatalf("after Shift drag val = %g, want 52", val.Peek())
+	}
+	// Alt = 0.1x (40px per step): 20px drag does not step, 40px drag steps +1 => 53.
+	tt.HoldModifiers(ui.Alt)
+	tt.MoveTo(ui.Point{X: p.X + 24, Y: p.Y})
+	if val.Peek() != 52 {
+		t.Fatalf("after 20px Alt drag val = %g, want 52", val.Peek())
+	}
+	tt.MoveTo(ui.Point{X: p.X + 44, Y: p.Y})
+	if val.Peek() != 53 {
+		t.Fatalf("after 40px Alt drag val = %g, want 53", val.Peek())
+	}
+	tt.HoldModifiers(0)
+	tt.ReleaseButton(ui.Point{X: p.X + 44, Y: p.Y}, 0)
+	if commits != 3 || committedFrom != 42 || committedTo != 53 {
+		t.Fatalf("after modifier drag OnCommit = (count=%d, from=%g, to=%g), want (3, 42, 53)", commits, committedFrom, committedTo)
+	}
 }
 
 func TestListItemProgressiveDisclosureAndFilterBar(t *testing.T) {
@@ -395,7 +423,10 @@ func TestDesktopContextMenuSafeTriangleAndDelays(t *testing.T) {
 				ui.Text("Target Row")
 			})
 			ContextMenu(tok, target, func(m *Menu) {
-				m.Item("Copy").Shortcut("Ctrl+C").OnClick(func() { copied++ })
+				m.Group("Actions", func(g *Menu) {
+					g.Item("Copy").Icon(lucide.Copy()).Shortcut("Ctrl+C").OnClick(func() { copied++ })
+					g.Item("Pinned").Checked(true)
+				})
 				m.Submenu("Export", func(sub *Menu) {
 					sub.Item("CSV").OnClick(func() { exportedCSV++ })
 					sub.Item("JSON")
@@ -411,25 +442,19 @@ func TestDesktopContextMenuSafeTriangleAndDelays(t *testing.T) {
 	if err := tt.RightClick("target-row"); err != nil {
 		t.Fatalf("RightClick: %v", err)
 	}
-	if !tt.HasText("Copy") || !tt.HasText("Export") || !tt.HasText("Delete") {
+	if !tt.HasText("Actions") || !tt.HasText("Copy") || !tt.HasText("Ctrl+C") || !tt.HasText("Export") || !tt.HasText("Delete") {
 		t.Fatalf("context menu items missing: %v", tt.Texts())
 	}
 
-	// Hover Export: should NOT open at 60ms, SHOULD open after 120ms.
+	// Hover Export: native PopoverMenu opens the cascading submenu.
 	if err := tt.Hover("Export"); err != nil {
 		t.Fatalf("Hover Export: %v", err)
 	}
-	tt.Advance(60 * time.Millisecond)
-	if tt.HasText("CSV") {
-		t.Fatal("submenu opened before 120ms SubmenuOpenDelay")
-	}
-	tt.Advance(70 * time.Millisecond)
-	if !tt.HasText("CSV") {
-		t.Fatalf("submenu did not open after 120ms SubmenuOpenDelay; texts=%v", tt.Texts())
+	if !tt.HasText("CSV") || !tt.HasText("JSON") {
+		t.Fatalf("submenu did not open on hover; texts=%v", tt.Texts())
 	}
 
-	// Move pointer inside the safe triangle toward CSV panel (still inside corridor):
-	// submenu must remain open even past 260ms.
+	// Move pointer inside the safe triangle toward CSV panel: submenu stays open.
 	expRect, _ := tt.Find("Export")
 	csvRect, _ := tt.Find("CSV")
 	midTriangle := ui.Point{
@@ -437,22 +462,18 @@ func TestDesktopContextMenuSafeTriangleAndDelays(t *testing.T) {
 		Y: expRect.Center().Y + 4,
 	}
 	tt.MoveTo(midTriangle)
-	tt.Advance(300 * time.Millisecond)
+	tt.Advance(200 * time.Millisecond)
 	if !tt.HasText("CSV") {
 		t.Fatal("submenu closed while pointer was inside safe triangle")
 	}
 
-	// Move pointer outside safe triangle onto "Delete": closes only after 260ms.
+	// Move pointer outside safe triangle onto "Delete": submenu closes.
 	if err := tt.Hover("Delete"); err != nil {
 		t.Fatalf("Hover Delete: %v", err)
 	}
-	tt.Advance(100 * time.Millisecond)
-	if !tt.HasText("CSV") {
-		t.Fatal("submenu closed before 260ms SubmenuCloseDelay")
-	}
-	tt.Advance(200 * time.Millisecond)
+	tt.Advance(350 * time.Millisecond)
 	if tt.HasText("CSV") {
-		t.Fatal("submenu stayed open past 260ms SubmenuCloseDelay")
+		t.Fatal("submenu stayed open after moving onto Delete")
 	}
 
 	// Click Copy and verify handler + close.

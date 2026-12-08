@@ -10,6 +10,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/command"
 
 	"github.com/LLLin000/asterui/components"
 	"github.com/LLLin000/asterui/craft"
@@ -255,6 +256,43 @@ func App(opts ...Options) {
 
 	// Persistent state across section/theme switches so interactions survive navigation.
 	state := newGalleryDemoState()
+
+	cmdItems := []command.Item{
+		{ID: "sec:tokens", Title: "Go to Tokens & Paper", Detail: "90/10 surfaces, spacing & palette", Keywords: "navigation tokens paper"},
+		{ID: "sec:craft", Title: "Go to Motion & Craft", Detail: "ScrubNumber, ContextMenu, SharedPill", Keywords: "navigation craft scrub"},
+		{ID: "sec:components", Title: "Go to Core Controls", Detail: "Signals buttons, inputs & tabs", Keywords: "navigation controls"},
+		{ID: "sec:data", Title: "Go to Data & Overlays", Detail: "ChartPlot, Split, Table, Tree & SidePeek", Keywords: "navigation data chart split"},
+		{ID: "sec:mobile", Title: "Go to Mobile 402×874", Detail: "SafeArea & MobileSheet spec", Keywords: "navigation mobile"},
+		{ID: "act:theme", Title: "Toggle Light / Dark Paper", Detail: "Switch monochrome paper polarity", Keywords: "theme dark light"},
+		{ID: "act:compact", Title: "Set Compact Density", Detail: "Tighten 4px spacing tier", Keywords: "density compact"},
+		{ID: "act:default", Title: "Set Default Density", Detail: "Restore standard 4px spacing tier", Keywords: "density default"},
+	}
+	components.CommandPalette(state.cmdPalette, cmdItems, func(id string) {
+		state.lastCommand.Set(id)
+		switch id {
+		case "sec:tokens":
+			sectionSig.Set(SectionTokens)
+		case "sec:craft":
+			sectionSig.Set(SectionCraft)
+		case "sec:components":
+			sectionSig.Set(SectionComponents)
+		case "sec:data":
+			sectionSig.Set(SectionData)
+		case "sec:mobile":
+			sectionSig.Set(SectionMobile)
+		case "act:theme":
+			toggleDark()
+		case "act:compact":
+			setDensity(tokens.DensityCompact)
+		case "act:default":
+			setDensity(tokens.DensityDefault)
+		}
+		components.PushToast(ui.Toast{
+			Title:       "Command Executed",
+			Description: id,
+			Type:        "info",
+		})
+	})
 
 	ui.DynamicOn(currentKey, func(k renderStateKey) {
 		tok := tokens.TokensForConfig(k.Preset, k.Density, k.Dark, true, 1.0)
@@ -691,6 +729,8 @@ type galleryDemoState struct {
 
 	// Section 4: Data & Overlays
 	filterState  *craft.FilterBarState
+	cmdPalette   *command.State
+	lastCommand  *ui.Signal[string]
 	splitSize    *ui.Signal[float32]
 	listSelected *ui.Signal[string]
 	tableSel     *ui.Signal[string]
@@ -708,10 +748,12 @@ type galleryDemoState struct {
 }
 
 func newGalleryDemoState() *galleryDemoState {
-	exp := ui.NewSet[string]()
-	exp.Add("asterui")
+	exp := ui.NewSet("asterui")
 	fState := craft.NewFilterBarState()
 	fState.ToggleFilter("status", "active")
+
+	pal := components.NewCommandPaletteState()
+	pal.Label = "Gallery Commands"
 
 	return &galleryDemoState{
 		pillMode:       ui.NewSignal("overview"),
@@ -735,6 +777,8 @@ func newGalleryDemoState() *galleryDemoState {
 		collapsible:   ui.NewSignal(true),
 
 		filterState:  fState,
+		cmdPalette:   pal,
+		lastCommand:  ui.NewSignal("none"),
 		splitSize:    ui.NewSignal(float32(180)),
 		listSelected: ui.NewSignal("plate-01"),
 		tableSel:     ui.NewSignal("EXP-01"),

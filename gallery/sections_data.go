@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/chart"
 
 	"github.com/LLLin000/asterui/components"
 	"github.com/LLLin000/asterui/craft"
@@ -54,14 +55,29 @@ func renderDataSection(tok tokens.Tokens, mobile bool, state *galleryDemoState) 
 	}
 	craft.FilterBar(tok, state.filterState, fields, savedViews, "Filter experiments, protocols, or plates…")
 
-	// 2. Overlays, Tooltip, Toast & SidePeek Triggers
-	specimenCard(tok, "Overlays, Tooltip, Toasts & SidePeek", "Modal · Popover · Drawer · Toast", func() {
+	// 2. Overlays, PreviewCard, CommandPalette, Tooltip, Toast & SidePeek Triggers
+	specimenCard(tok, "Overlays, PreviewCard & CommandPalette", "Modal · Hover · Palette · Drawer · Toast", func() {
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Align(s.Center), s.Gap(float32(tok.Spacing8))).Children(func() {
 			components.Button("Open Dialog", components.ButtonPrimary).OnClick(func() {
 				state.dialogOpen.Set(true)
 			})
 			components.Button("Open SidePeek", components.ButtonSecondary).OnClick(func() {
 				state.sidePeekOpen.Set(true)
+			})
+			components.Button("Command Palette", components.ButtonSecondary).OnClick(func() {
+				state.cmdPalette.Open.Set(true)
+			})
+			previewBtn := components.Button("Hover PreviewCard", components.ButtonOutline)
+			components.PreviewCard(previewBtn, func(panel ui.Element) {
+				ui.Text("Protocol P-042 · HeLa Viability").Style(
+					s.FontSize(float32(tok.TextData)),
+					s.FontWeight(s.Semibold),
+					s.TextColor(tok.Text),
+				)
+				ui.Text("96-well plate · 37.0 °C · 24h incubation").Style(
+					s.FontSize(float32(tok.TextMeta)),
+					s.TextColor(tok.TextMuted),
+				)
 			})
 			popBtn := components.Button("Popover", components.ButtonOutline).OnClick(func() {
 				state.popoverOpen.Update(func(v bool) bool { return !v })
@@ -201,6 +217,27 @@ func renderDataSection(tok tokens.Tokens, mobile bool, state *galleryDemoState) 
 					Subtitle: "Run deterministic 4px hygiene check",
 					Icon:     lucide.Settings(),
 				})
+			})
+
+			specimenCard(tok, "90/10 Paper Plot (ui/chart)", "Dose-response · Categorical palette", func() {
+				x := chart.NewBand("Ctrl", "1 nM", "10 nM", "100 nM", "1 µM").Padding(0.32, 0.16)
+				y := chart.NewLinear(0, 100).Nice(4)
+				ct := components.ChartThemeFor(tok)
+				components.ChartPlot(chart.Axes{
+					Left:   y.Ticks(4),
+					Bottom: x.Ticks(),
+					Gap:    float32(tok.Spacing8),
+				}, func(area ui.Element) {
+					area.Draw(func(p *ui.Painter, r ui.Rect) {
+						components.ChartGridDraw(p, r, x.Ticks(), y.Ticks(4))
+					})
+					for i, v := range []float64{92, 78, 54, 31, 16} {
+						chart.Rect(x.Band(i), y.Span(0, v)).Style(
+							s.Background(ct.SeriesColor(i)),
+							s.Radius(float32(tok.ControlRadius)),
+						)
+					}
+				}).Style(s.Width(s.Fill), s.Height(168))
 			})
 		})
 	})

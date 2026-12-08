@@ -9,6 +9,8 @@ import (
 	"github.com/LLLin000/asterui/tokens"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/chart"
+	"github.com/egoist/mygo/ui/command"
 )
 
 func assertNoUntracked(t *testing.T, tt *ui.Tester) {
@@ -481,5 +483,150 @@ func TestDataComponentsAndSettings(t *testing.T) {
 	tt.Frame()
 	if tt.Image() == nil {
 		t.Fatal("nil image in dark mode")
+	}
+}
+
+func TestSplitPaneRects(t *testing.T) {
+	splitSize := ui.NewSignal(float32(240))
+	tt := ui.NewTester(func() {
+		tokens.ApplyThemes(ui.Current())
+		Split(splitSize, func() {
+			ui.Box().Label("PaneA").Style(s.Width(s.Fill), s.Height(s.Fill))
+		}, func() {
+			ui.Box().Label("PaneB").Style(s.Width(s.Fill), s.Height(s.Fill))
+		})
+	}, 800, 400)
+
+	assertNoUntracked(t, tt)
+
+	a, ok := tt.Find("PaneA")
+	if !ok {
+		t.Fatal("PaneA not found")
+	}
+	b, ok := tt.Find("PaneB")
+	if !ok {
+		t.Fatal("PaneB not found")
+	}
+	if a.X+a.W >= b.X {
+		t.Fatalf("horizontal Split panes not side-by-side: a=%+v b=%+v", a, b)
+	}
+	if a.H != b.H || a.H < 300 {
+		t.Fatalf("horizontal Split panes should have equal full heights: a=%+v b=%+v", a, b)
+	}
+
+	vSize := ui.NewSignal(float32(150))
+	vtt := ui.NewTester(func() {
+		tokens.ApplyThemes(ui.Current())
+		SplitVertical(vSize, func() {
+			ui.Box().Label("TopPane").Style(s.Width(s.Fill), s.Height(s.Fill))
+		}, func() {
+			ui.Box().Label("BottomPane").Style(s.Width(s.Fill), s.Height(s.Fill))
+		})
+	}, 600, 400)
+
+	assertNoUntracked(t, vtt)
+
+	top, ok := vtt.Find("TopPane")
+	if !ok {
+		t.Fatal("TopPane not found")
+	}
+	bot, ok := vtt.Find("BottomPane")
+	if !ok {
+		t.Fatal("BottomPane not found")
+	}
+	if top.Y+top.H >= bot.Y {
+		t.Fatalf("vertical Split panes not stacked: top=%+v bot=%+v", top, bot)
+	}
+	if top.W != bot.W || top.W < 500 {
+		t.Fatalf("vertical Split panes should have equal full widths: top=%+v bot=%+v", top, bot)
+	}
+}
+
+func TestPreviewCardAndCommandPaletteAndChartTheme(t *testing.T) {
+	pal := NewCommandPaletteState()
+	pal.Label = "Actions"
+	chosenID := ""
+	items := []command.Item{
+		{ID: "open", Title: "Open Protocol", Detail: "Load experiment", Keywords: "load"},
+		{ID: "export", Title: "Export CSV", Detail: "Save table"},
+	}
+
+	tt := ui.NewTesterWith(func() {
+		tokens.ApplyThemes(ui.Current())
+		CommandPalette(pal, items, func(id string) {
+			chosenID = id
+		})
+
+		ui.Column().Style(s.Padding(16), s.Gap(12), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			trig := Button("Inspect Sample", ButtonOutline)
+			PreviewCard(trig, func(panel ui.Element) {
+				ui.Text("Sample S-01")
+				ui.Text("24h incubation")
+			})
+
+			x := chart.NewBand("A", "B", "C").Padding(0.3, 0.15)
+			y := chart.NewLinear(0, 100).Nice(4)
+			ct := CurrentChartTheme()
+			ChartPlot(chart.Axes{Left: y.Ticks(4), Bottom: x.Ticks(), Gap: 6}, func(area ui.Element) {
+				area.Draw(func(p *ui.Painter, r ui.Rect) {
+					ChartGridDraw(p, r, x.Ticks(), y.Ticks(4))
+				})
+				for i, v := range []float64{30, 75, 55} {
+					chart.Rect(x.Band(i), y.Span(0, v)).Style(
+						s.Background(ct.SeriesColor(i)),
+						s.Radius(4),
+					)
+				}
+			}).Style(s.Height(180), s.Width(s.Fill))
+		})
+	}, 640, 480, ui.TesterOptions{Dark: false})
+
+	assertNoUntracked(t, tt)
+
+	// Verify PreviewCard opens after 0.6s hover delay and closes after 0.3s leave delay.
+	if err := tt.Hover("Inspect Sample"); err != nil {
+		t.Fatalf("hover Inspect Sample: %v", err)
+	}
+	tt.Advance(650 * time.Millisecond)
+	if !tt.HasText("Sample S-01") {
+		t.Fatal("PreviewCard content not visible after 650ms hover")
+	}
+	tt.MoveTo(ui.Point{X: 0, Y: 0})
+	tt.Advance(350 * time.Millisecond)
+	if tt.HasText("Sample S-01") {
+		t.Fatal("PreviewCard content should close after 350ms leave")
+	}
+
+	// Verify CommandPalette opens, filters, and chooses an item.
+	pal.Open.Set(true)
+	tt.Advance(200 * time.Millisecond)
+	if !tt.HasText("Open Protocol") {
+		t.Fatal("CommandPalette items not visible when open")
+	}
+	tt.Type("Export")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Advance(100 * time.Millisecond)
+	if chosenID != "export" {
+		t.Fatalf("chosenID = %q, want %q", chosenID, "export")
+	}
+
+	// Verify ChartTheme helpers in light & dark mode.
+	lightCT := ChartThemeFor(tokens.LightTokens())
+	darkCT := ChartThemeFor(tokens.DarkTokens())
+	if len(lightCT.Series) == 0 || len(darkCT.Series) == 0 {
+		t.Fatal("ChartTheme series palette should not be empty")
+	}
+	if lightCT.SeriesColor(0) != lightCT.SeriesColor(len(lightCT.Series)) {
+		t.Fatal("SeriesColor should wrap cleanly")
+	}
+	if !lightCT.SeriesByKey("Control").IsSet() {
+		t.Fatal("SeriesByKey returned unset color")
+	}
+
+	tt.SetDark(true)
+	tt.Frame()
+	if tt.Image() == nil {
+		t.Fatal("nil image after dark mode switch")
 	}
 }

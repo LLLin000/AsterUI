@@ -155,7 +155,7 @@ func renderCraftSection(tok tokens.Tokens, mobile bool, state *galleryDemoState)
 							s.FontWeight(s.Medium),
 							s.TextColor(tok.Text),
 						)
-						ui.Text("Drag horizontally or click for inline edit").Style(
+						ui.Text("Drag horizontally (Shift 10×, Alt 0.1×) or click to edit").Style(
 							s.FontSize(float32(tok.TextMeta)),
 							s.TextColor(tok.TextMuted),
 						)
@@ -173,7 +173,7 @@ func renderCraftSection(tok tokens.Tokens, mobile bool, state *galleryDemoState)
 			})
 		})
 	}, func() {
-		specimenCard(tok, "ListItem (HoverEndSlot) & ContextMenu", "120ms / 260ms Safe Triangle", func() {
+		specimenCard(tok, "ListItem (HoverEndSlot) & ContextMenu", "Native PopoverMenu · 90/10 Paper", func() {
 			rows := []struct {
 				id       string
 				title    string

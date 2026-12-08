@@ -57,8 +57,8 @@ func TextBox(value *ui.Signal[string], opts ...TextBoxOptions) *ui.TextInputElem
 // TextArea builds a multi-line text area backed by ui.TextAreaBase.
 func TextArea(value *ui.Signal[string]) *ui.TextAreaElement {
 	ta := ui.TextAreaBase(value)
-	ta.BaseStyle(s.MinHeight(80))
 	ta.Style(
+		s.MinHeight(80),
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				inputFieldStyle(tok),

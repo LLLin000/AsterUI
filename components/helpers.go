@@ -88,10 +88,9 @@ func IconBoxSized(icon *ui.SVG, size int, color ...s.Color) ui.Element {
 
 // HairlineDivider renders a 1px horizontal hairline separator using BorderSubtle.
 func HairlineDivider() ui.Element {
-	return ui.Divider().BaseStyle(
+	return ui.Divider().Style(
 		s.Height(1),
 		s.NoShrink(true),
-	).Style(
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Background(tok.BorderSubtle)
 		}),

@@ -33,6 +33,12 @@ go get github.com/LLLin000/asterui
 go run ./cmd/gallery
 ```
 
+Build the static WebAssembly Gallery into `dist/web/` (via `mygo.json`):
+
+```bash
+go run github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.4 build -platform web
+```
+
 Deterministic environment overrides for previewing or testing specific views:
 
 ```bash

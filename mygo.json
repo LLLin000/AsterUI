@@ -1,0 +1,8 @@
+{
+  "name": "AsterUI Gallery",
+  "slug": "asterui-gallery",
+  "identifier": "dev.asterlab.asterui.gallery",
+  "version": "1.0.0",
+  "main": "./cmd/gallery",
+  "out": "dist"
+}
