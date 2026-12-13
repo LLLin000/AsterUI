@@ -12,11 +12,11 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
 
-	"github.com/LLLin000/asterui/components"
-	"github.com/LLLin000/asterui/craft"
-	"github.com/LLLin000/asterui/icons/lucide"
-	"github.com/LLLin000/asterui/motion"
-	"github.com/LLLin000/asterui/tokens"
+	"github.com/LLLin000/AsterUI/components"
+	"github.com/LLLin000/AsterUI/craft"
+	"github.com/LLLin000/AsterUI/icons/lucide"
+	"github.com/LLLin000/AsterUI/motion"
+	"github.com/LLLin000/AsterUI/tokens"
 )
 
 // Section identifies one of the 5 AsterUI Gallery sections.

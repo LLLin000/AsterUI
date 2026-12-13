@@ -25,7 +25,7 @@ A calm, museum-grade **90/10 monochrome paper** UI toolkit for native desktop an
 ## Installation
 
 ```bash
-go get github.com/LLLin000/asterui
+go get github.com/LLLin000/AsterUI
 ```
 
 ## Run the Gallery

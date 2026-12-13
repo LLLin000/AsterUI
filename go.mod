@@ -1,4 +1,4 @@
-module github.com/LLLin000/asterui
+module github.com/LLLin000/AsterUI
 
 go 1.27.3
 

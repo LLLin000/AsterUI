@@ -6,10 +6,10 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/LLLin000/asterui/components"
-	"github.com/LLLin000/asterui/craft"
-	"github.com/LLLin000/asterui/icons/lucide"
-	"github.com/LLLin000/asterui/tokens"
+	"github.com/LLLin000/AsterUI/components"
+	"github.com/LLLin000/AsterUI/craft"
+	"github.com/LLLin000/AsterUI/icons/lucide"
+	"github.com/LLLin000/AsterUI/tokens"
 )
 
 func renderCraftSection(tok tokens.Tokens, mobile bool, state *galleryDemoState) {

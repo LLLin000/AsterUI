@@ -10,8 +10,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/LLLin000/asterui/motion"
-	"github.com/LLLin000/asterui/tokens"
+	"github.com/LLLin000/AsterUI/motion"
+	"github.com/LLLin000/AsterUI/tokens"
 )
 
 // Elevation mirrors Zed GPUI's ElevationIndex for consistent surface hierarchy,

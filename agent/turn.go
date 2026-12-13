@@ -3,7 +3,7 @@ package agent
 import (
 	"strings"
 
-	"github.com/LLLin000/asterui/tokens"
+	"github.com/LLLin000/AsterUI/tokens"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"

@@ -6,7 +6,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/LLLin000/asterui/gallery"
+	"github.com/LLLin000/AsterUI/gallery"
 )
 
 func main() {
