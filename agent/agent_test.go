@@ -94,3 +94,58 @@ func TestAsterOrbAndWelcomeHeroRender(t *testing.T) {
 		})
 	}
 }
+
+func TestComposerModelSwitcherAndAttachments(t *testing.T) {
+	u := UsageSnapshot{InputTokens: 1000, CachedTokens: 500, OutputTokens: 200, ToolSteps: 2, MaxToolSteps: 24, EstimatedCostUSD: 0.0042}
+	if !strings.Contains(u.SummaryLine(UsageDetailed), "$0.0042") {
+		t.Fatalf("expected cost in detailed summary, got %q", u.SummaryLine(UsageDetailed))
+	}
+
+	sel := ui.NewSignal("deepseek-chat")
+	open := ui.NewSignal(true)
+	atts := ui.NewSignalFunc([]AttachmentChip{{ID: "a1", Name: "cd31.pdf", Kind: "pdf"}}, nil)
+	in := ui.NewSignal("")
+	streaming := ui.NewSignal(false)
+	effort := ui.NewSignal(EffortMedium)
+	usage := ui.NewSignal(u)
+	picked := ""
+	removed := ""
+
+	tt := ui.NewTesterWith(func() {
+		tok := tokens.LightTokens()
+		Composer(tok, ComposerOptions{
+			Input:     in,
+			Streaming: streaming,
+			Effort:    effort,
+			Usage:     usage,
+			UsageMode: UsageDetailed,
+			Models: []ModelOption{
+				{ID: "deepseek-chat", Label: "DeepSeek V3"},
+				{ID: "gpt-4o", Label: "GPT-4o", SupportsVision: true},
+			},
+			SelectedModel:      sel,
+			ModelPickerOpen:    open,
+			OnSelectModel:      func(id string) { picked = id },
+			Attachments:        atts,
+			OnAttach:           func() {},
+			OnRemoveAttachment: func(id string) { removed = id },
+		})
+	}, 640, 220, ui.TesterOptions{})
+	tt.Frame()
+	if !tt.HasText("cd31.pdf") || !tt.HasText("GPT-4o") {
+		t.Fatalf("expected attachment chip and model picker, got %v", tt.Texts())
+	}
+	if err := tt.Click("Select model GPT-4o"); err != nil {
+		t.Fatalf("click model option: %v", err)
+	}
+	tt.Frame()
+	if picked != "gpt-4o" || sel.Peek() != "gpt-4o" || open.Peek() {
+		t.Fatalf("unexpected model selection state: picked=%q sel=%q open=%v", picked, sel.Peek(), open.Peek())
+	}
+	if err := tt.Click("Remove cd31.pdf"); err != nil {
+		t.Fatalf("remove attachment: %v", err)
+	}
+	if removed != "a1" {
+		t.Fatalf("removed=%q, want a1", removed)
+	}
+}

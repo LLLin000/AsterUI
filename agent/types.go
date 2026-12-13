@@ -134,14 +134,32 @@ type ApprovalSpec struct {
 	ModeLab      bool
 }
 
+// ModelOption describes an available LLM endpoint for the Composer switcher.
+type ModelOption struct {
+	ID               string
+	Label            string
+	Provider         string
+	SupportsVision   bool
+	SupportsThinking bool
+}
+
+// AttachmentChip describes a staged file or image attachment in Composer.
+type AttachmentChip struct {
+	ID        string
+	Name      string
+	Kind      string // "image" | "pdf" | "file"
+	SizeBytes int64
+}
+
 // UsageSnapshot captures token, prompt-cache, and budget telemetry for UsageBar.
 type UsageSnapshot struct {
-	InputTokens   int
-	CachedTokens  int
-	OutputTokens  int
-	ToolSteps     int
-	MaxToolSteps  int
-	BudgetWarning bool
+	InputTokens      int
+	CachedTokens     int
+	OutputTokens     int
+	ToolSteps        int
+	MaxToolSteps     int
+	BudgetWarning    bool
+	EstimatedCostUSD float64
 }
 
 // CacheHitRatio returns CachedTokens / InputTokens in [0, 1].
@@ -160,8 +178,12 @@ func (u UsageSnapshot) CacheHitRatio() float64 {
 func (u UsageSnapshot) SummaryLine(mode PerformanceUsageMode) string {
 	total := u.InputTokens + u.OutputTokens
 	if mode == UsageDetailed {
-		return fmt.Sprintf("in %d (cached %d, %.0f%%) · out %d · steps %d/%d",
+		base := fmt.Sprintf("in %d (cached %d, %.0f%%) · out %d · steps %d/%d",
 			u.InputTokens, u.CachedTokens, u.CacheHitRatio()*100, u.OutputTokens, u.ToolSteps, u.MaxToolSteps)
+		if u.EstimatedCostUSD > 0 {
+			return fmt.Sprintf("%s · ~$%.4f", base, u.EstimatedCostUSD)
+		}
+		return base
 	}
 	if u.CachedTokens > 0 {
 		return fmt.Sprintf("%d tok · %.0f%% cached", total, u.CacheHitRatio()*100)
