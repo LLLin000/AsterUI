@@ -2,9 +2,7 @@ package agent
 
 import (
 	"math"
-	"strconv"
-	"strings"
-	"sync"
+	"sort"
 
 	"github.com/LLLin000/AsterUI/motion"
 	"github.com/LLLin000/AsterUI/tokens"
@@ -12,101 +10,28 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// OrbState drives the 3D AsterLab emblem's visual energy and state cue.
+// OrbState drives the monochrome kinetic 3-ribbon orb's morphing and energy.
 type OrbState uint8
 
 const (
-	OrbIdle     OrbState = iota // Serene 3D sculptural levitation
-	OrbThinking                 // Sequential tri-stream wave + traveling specular glint
-	OrbApproval                 // Warm amber approval dot at upper-right
-	OrbOpen                     // Poised elevated 3D active angle
+	OrbIdle     OrbState = iota // Softened 3-ribbon AsterLab mark + companion spark
+	OrbThinking                 // Full 3D monochrome hollow ribbon sphere in motion
+	OrbApproval                 // Monochrome high-contrast approval indicator
+	OrbOpen                     // Spherical bloom active pose
 )
 
 // OrbOptions configures AsterOrb rendering.
 type OrbOptions struct {
-	Size   float32
-	State  OrbState
-	Static bool // Locks deterministic 3/4 hero pose for snapshots and reduced motion
+	Size     float32
+	State    OrbState
+	Static   bool             // Locks deterministic hero pose for snapshots and reduced motion
+	UseMorph bool             // Overrides state morph factor with explicit Morph [0..1]
+	Morph    float32          // Explicit morph progress (0 = 3-ribbon mark, 1 = 3D sphere)
+	Hovered  *ui.Signal[bool] // Optional live hover signal driving spherical bloom
 }
 
-const (
-	// Optical small variant (<=32px): thinned strokes and widened channels.
-	logoSmallPath1 = "M 0 528.588 L 127.468 528.588 C 170.4 528.588 209.641 504.316 228.814 465.904 L 359.678 203.722 C 412.544 97.807 513.118 23.776 629.959 4.774 C 746.8 -14.228 865.65 24.117 949.355 107.821 C 997.149 155.615 1024 220.439 1024 288.031 L 1024 896.711 L 939.048 896.711 L 939.048 288.031 C 939.048 242.969 921.148 199.754 889.285 167.891 C 824.897 103.503 733.474 74.007 643.596 88.624 C 553.719 103.241 476.354 160.187 435.688 241.661 L 304.823 503.843 C 271.271 571.064 202.598 613.539 127.468 613.539 L 0 613.539 L 0 528.588 Z"
-	logoSmallPath2 = "M 0 670.174 L 127.468 670.174 C 224.064 670.174 312.357 615.563 355.496 529.136 L 486.36 266.953 C 518.893 201.775 580.785 156.217 652.687 144.524 C 724.589 132.83 797.728 156.427 849.238 207.937 C 870.48 229.179 882.414 257.99 882.414 288.031 L 882.414 896.711 L 797.462 896.711 L 797.462 288.031 C 797.462 280.52 794.479 273.318 789.168 268.007 C 756.974 235.813 711.263 221.065 666.324 228.374 C 621.385 235.682 582.703 264.156 562.37 304.892 L 431.506 567.074 C 373.987 682.311 256.262 755.125 127.468 755.125 L 0 755.125 L 0 670.174 Z"
-	logoSmallPath3 = "M 0 811.76 L 127.468 811.76 C 277.728 811.76 415.073 726.81 482.179 592.367 L 559.389 437.678 C 586.62 383.121 652.154 359.912 707.652 385.168 C 727.858 394.364 740.828 414.516 740.828 436.716 L 740.828 896.711 L 655.876 896.711 L 655.876 434.59 L 558.188 630.306 C 476.703 793.558 309.926 896.711 127.468 896.711 L 0 896.711 L 0 811.76 Z"
-
-	// Standard display variant (>32px): full sculptural ribbon weight.
-	logoStdPath1 = "M 0 481.392 L 151.025 481.392 C 193.956 481.392 233.198 457.121 252.371 418.709 L 359.678 203.722 C 412.544 97.807 513.118 23.776 629.959 4.774 C 746.8 -14.228 865.65 24.117 949.355 107.821 C 997.149 155.615 1024 220.439 1024 288.031 L 1024 896.711 L 910.731 896.711 L 910.731 375.105 C 910.731 311.645 884.113 251.094 837.355 208.189 C 790.597 165.284 727.986 143.959 664.76 149.403 C 566.506 157.863 479.73 216.831 435.688 305.068 L 330.251 516.307 C 306.285 564.322 257.233 594.661 203.569 594.661 L 0 594.661 L 0 481.392 Z"
-	logoStdPath2 = "M 0 632.418 L 226.921 632.418 C 280.586 632.418 329.638 602.078 353.604 554.063 L 461.024 338.85 C 493.871 273.043 553.546 224.634 624.713 206.067 C 684.12 190.567 747.356 203.47 795.94 241.006 C 844.525 278.541 872.975 336.471 872.975 397.866 L 872.975 896.711 L 759.706 896.711 L 759.706 474.637 C 759.706 422.09 723.568 376.444 672.423 364.389 C 621.278 352.334 568.558 377.037 545.091 424.052 L 431.484 651.661 C 402.725 709.279 343.862 745.686 279.465 745.686 L 0 745.686 L 0 632.418 Z"
-	logoStdPath3 = "M 0 783.443 L 302.818 783.443 C 367.215 783.443 426.077 747.036 454.837 689.417 L 559.389 479.95 C 580.046 438.564 623.792 413.896 669.896 417.637 C 699.302 420.023 721.95 444.584 721.95 474.086 L 721.95 896.711 L 608.681 896.711 L 608.681 634.823 L 540.539 771.344 C 502.193 848.169 423.71 896.711 337.847 896.711 L 0 896.711 L 0 783.443 Z"
-)
-
-type logoCmd struct {
-	op  byte
-	pts [6]float64
-}
-
-var (
-	logoStdOnce, logoSmallOnce sync.Once
-	logoStdCmds                [3][]logoCmd
-	logoSmallCmds              [3][]logoCmd
-)
-
-func getLogoBlades(small bool) [3][]logoCmd {
-	if small {
-		logoSmallOnce.Do(func() {
-			logoSmallCmds[0] = parseSimplePath(logoSmallPath1)
-			logoSmallCmds[1] = parseSimplePath(logoSmallPath2)
-			logoSmallCmds[2] = parseSimplePath(logoSmallPath3)
-		})
-		return logoSmallCmds
-	}
-	logoStdOnce.Do(func() {
-		logoStdCmds[0] = parseSimplePath(logoStdPath1)
-		logoStdCmds[1] = parseSimplePath(logoStdPath2)
-		logoStdCmds[2] = parseSimplePath(logoStdPath3)
-	})
-	return logoStdCmds
-}
-
-func parseSimplePath(d string) []logoCmd {
-	fields := strings.Fields(d)
-	var out []logoCmd
-	for i := 0; i < len(fields); {
-		tok := fields[i]
-		if len(tok) != 1 {
-			i++
-			continue
-		}
-		op := tok[0]
-		i++
-		switch op {
-		case 'M', 'L':
-			if i+1 < len(fields) {
-				x, _ := strconv.ParseFloat(fields[i], 64)
-				y, _ := strconv.ParseFloat(fields[i+1], 64)
-				out = append(out, logoCmd{op: op, pts: [6]float64{x, y}})
-				i += 2
-			}
-		case 'C':
-			if i+5 < len(fields) {
-				var pts [6]float64
-				for k := 0; k < 6; k++ {
-					pts[k], _ = strconv.ParseFloat(fields[i+k], 64)
-				}
-				out = append(out, logoCmd{op: op, pts: pts})
-				i += 6
-			}
-		case 'Z':
-			out = append(out, logoCmd{op: 'Z'})
-		}
-	}
-	return out
-}
-
-// AsterOrb renders AsterLab's transparent floating 3D sculptural 3-ribbon brand emblem
-// with perspective tilt, extruded slab thickness, staggered living levitation,
-// specular rim highlights, and a soft hovering floor shadow.
+// AsterOrb renders AsterLab's pure-monochrome kinetic 3-ribbon emblem that smoothly
+// morphs from a softened 3-line assistant mark into a hollow 3D floating sphere.
 func AsterOrb(tok tokens.Tokens, opts OrbOptions) ui.Element {
 	size := opts.Size
 	if size <= 0 {
@@ -121,7 +46,7 @@ func AsterOrb(tok tokens.Tokens, opts OrbOptions) ui.Element {
 	})
 }
 
-// FloatingOrbButton wraps the transparent floating 3D AsterLab emblem inside a
+// FloatingOrbButton wraps the transparent monochrome morphing orb inside a
 // zero-chrome tactile button (no opaque circle or pill background).
 func FloatingOrbButton(tok tokens.Tokens, opts OrbOptions, onClick func()) ui.Element {
 	if opts.Size <= 0 {
@@ -138,23 +63,126 @@ func FloatingOrbButton(tok tokens.Tokens, opts OrbOptions, onClick func()) ui.El
 			s.Justify(s.Center),
 			s.Cursor(s.CursorPointer),
 			s.NoShrink(true),
+			s.Hover(s.Scale(1.06)),
 			motion.TactilePress(),
 		).
 		Children(func() {
 			AsterOrb(tok, opts)
 		})
+	if opts.Hovered != nil {
+		hov := opts.Hovered
+		btn.OnHover(func(in bool) {
+			hov.Set(in)
+		})
+	}
 	if onClick != nil {
 		btn.OnClick(onClick)
 	}
 	return btn
 }
 
-type bladePalette struct {
-	topFrom s.Color
-	topTo   s.Color
-	side    s.Color
-	rim     s.Color
-	glint   s.Color
+type ribbonSeg struct {
+	x0, y0, x1, y1 float32
+	zAvg           float64
+	zNorm          float32
+	width          float32
+	ribbonIdx      int
+}
+
+type monoTone struct {
+	frontRGB [3]uint8
+	backRGB  [3]uint8
+	specRGB  [3]uint8
+	weight   float32
+}
+
+func cubicBezier(p0, c1, c2, p1 [2]float64, t float64) (float64, float64) {
+	u := 1 - t
+	tt := t * t
+	uu := u * u
+	uuu := uu * u
+	ttt := tt * t
+	x := uuu*p0[0] + 3*uu*t*c1[0] + 3*u*tt*c2[0] + ttt*p1[0]
+	y := uuu*p0[1] + 3*uu*t*c1[1] + 3*u*tt*c2[1] + ttt*p1[1]
+	return x, y
+}
+
+// logoPoint samples the 3 softened, concentric AsterLab S-wave curves in [-1, +1] space.
+func logoPoint(ri int, u, phase float64, live bool) (float64, float64, float64) {
+	type twoSegCurve struct {
+		p0, c1, c2, p1, c3, c4, p2 [2]float64
+		zBase                      float64
+	}
+	curves := [3]twoSegCurve{
+		{ // Outer primary ribbon
+			p0: [2]float64{-0.64, 0.22}, c1: [2]float64{-0.26, 0.22}, c2: [2]float64{-0.18, -0.54}, p1: [2]float64{0.16, -0.54},
+			c3: [2]float64{0.54, -0.54}, c4: [2]float64{0.58, -0.08}, p2: [2]float64{0.56, 0.44},
+			zBase: -0.14,
+		},
+		{ // Middle ribbon
+			p0: [2]float64{-0.60, 0.40}, c1: [2]float64{-0.20, 0.40}, c2: [2]float64{-0.06, -0.32}, p1: [2]float64{0.16, -0.32},
+			c3: [2]float64{0.39, -0.32}, c4: [2]float64{0.40, 0.02}, p2: [2]float64{0.39, 0.48},
+			zBase: 0.0,
+		},
+		{ // Inner core ribbon
+			p0: [2]float64{-0.52, 0.56}, c1: [2]float64{-0.14, 0.56}, c2: [2]float64{0.02, -0.10}, p1: [2]float64{0.16, -0.10},
+			c3: [2]float64{0.24, -0.10}, c4: [2]float64{0.23, 0.16}, p2: [2]float64{0.22, 0.50},
+			zBase: 0.14,
+		},
+	}
+	cv := curves[ri]
+	var x, y float64
+	if u <= 0.5 {
+		x, y = cubicBezier(cv.p0, cv.c1, cv.c2, cv.p1, u*2)
+	} else {
+		x, y = cubicBezier(cv.p1, cv.c3, cv.c4, cv.p2, (u-0.5)*2)
+	}
+	z := cv.zBase
+	if live {
+		z += 0.05 * math.Sin(phase*0.9-float64(ri)*0.85+u*2.2)
+		y += 0.015 * math.Sin(phase*0.8-float64(ri)*0.65)
+	}
+	return x, y, z
+}
+
+// spherePoint maps u in [0,1] onto 3 mutually inclined 3D orbital ribbons forming a hollow sphere.
+func spherePoint(ri int, u, phase float64) (float64, float64, float64) {
+	type orbitSpec struct {
+		tiltX, tiltY, spinOff float64
+	}
+	orbits := [3]orbitSpec{
+		{tiltX: 0.72, tiltY: 0.28, spinOff: 0.0},
+		{tiltX: -0.66, tiltY: 0.98, spinOff: 2.094},
+		{tiltX: 0.24, tiltY: -1.08, spinOff: 4.188},
+	}
+	ob := orbits[ri]
+	ang := phase + ob.spinOff
+	theta := (u-0.5)*1.78*math.Pi + ang
+	rad := 0.78 * (1.0 + 0.05*math.Sin(3*theta+phase*0.7))
+
+	lx := rad * math.Cos(theta)
+	ly := rad * 0.92 * math.Sin(theta)
+	lz := 0.0
+
+	cosX, sinX := math.Cos(ob.tiltX), math.Sin(ob.tiltX)
+	cosY, sinY := math.Cos(ob.tiltY), math.Sin(ob.tiltY)
+
+	y1 := ly*cosX - lz*sinX
+	z1 := ly*sinX + lz*cosX
+	x2 := lx*cosY + z1*sinY
+	z2 := -lx*sinY + z1*cosY
+	return x2, y1, z2
+}
+
+func lerpU8(a, b uint8, t float32) uint8 {
+	v := float32(a) + (float32(b)-float32(a))*t
+	if v < 0 {
+		return 0
+	}
+	if v > 255 {
+		return 255
+	}
+	return uint8(v + 0.5)
 }
 
 func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions) {
@@ -164,60 +192,73 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 	}
 	cx := r.X + r.W/2
 	cy := r.Y + r.H/2
+	rad := dim * 0.44
 	isDark := int(tok.Canvas.R)+int(tok.Canvas.G)+int(tok.Canvas.B) < 380
 
 	staticMode := opts.Static || p.ReduceMotion()
-	phase := 0.0
+	phase := 0.42
 	if !staticMode {
 		p.AnimationFrame()
 		sec := float64(p.Now().UnixNano()) / 1e9
-		speed := 0.75
+		speed := 0.85
 		switch opts.State {
 		case OrbThinking:
-			speed = 2.2
+			speed = 2.15
 		case OrbOpen:
-			speed = 1.1
+			speed = 1.25
 		}
 		phase = math.Mod(sec*speed, math.Pi*2)
 	}
 
-	yawAmp := 0.16
-	if opts.State == OrbThinking {
-		yawAmp = 0.22
+	var rawMorph float64
+	if opts.UseMorph {
+		rawMorph = float64(opts.Morph)
+	} else {
+		switch opts.State {
+		case OrbThinking:
+			rawMorph = 1.0
+		case OrbOpen:
+			rawMorph = 0.62
+		case OrbApproval:
+			rawMorph = 0.10
+		default:
+			if opts.Hovered != nil && opts.Hovered.Peek() {
+				rawMorph = 0.72
+			} else if !staticMode {
+				rawMorph = 0.05 + 0.08*(0.5+0.5*math.Sin(phase*0.7))
+			} else {
+				rawMorph = 0.04
+			}
+		}
 	}
-	yaw := -0.22 + yawAmp*math.Sin(phase)
-	pitch := 0.16 + 0.09*math.Cos(phase*0.85)
-	if staticMode {
-		yaw = -0.22
-		pitch = 0.25
+	if rawMorph < 0 {
+		rawMorph = 0
+	} else if rawMorph > 1 {
+		rawMorph = 1
 	}
+	m := rawMorph * rawMorph * (3 - 2*rawMorph) // smoothstep
 
 	var bobY float32
 	if !staticMode {
-		bobY = float32(-float64(dim) * 0.025 * math.Sin(phase))
+		bobY = float32(-float64(dim) * 0.022 * math.Sin(phase*0.9))
 	}
 	if opts.State == OrbOpen {
-		bobY -= dim * 0.02
+		bobY -= dim * 0.015
 	}
 
-	// 1. Soft hovering elliptical floor shadow (only >=32px so tiny inline avatars stay crisp).
+	// 1. Soft monochrome hovering floor shadow (only >=32px so tiny 22-24px avatars stay clean).
 	if dim >= 32 {
-		shadowW := dim * 0.66
-		shadowH := dim * 0.13
-		liftNorm := -bobY / (dim * 0.04)
-		shadowAlpha := float32(0.20)
+		shadowW := dim * (0.64 - 0.06*float32(m))
+		shadowH := dim * 0.11
+		shadowAlpha := float32(0.14)
 		shadowRGB := [3]uint8{15, 23, 42}
 		if isDark {
-			shadowAlpha = 0.45
+			shadowAlpha = 0.44
 			shadowRGB = [3]uint8{0, 0, 0}
 		}
-		shadowAlpha *= 1.0 - 0.18*liftNorm
-		if shadowAlpha < 0.08 {
-			shadowAlpha = 0.08
-		}
 		shadowRect := ui.Rect{
-			X: cx + dim*0.02 - shadowW/2,
-			Y: cy + dim*0.39 - shadowH/2,
+			X: cx - shadowW/2,
+			Y: cy + dim*0.41 - shadowH/2,
 			W: shadowW,
 			H: shadowH,
 		}
@@ -227,175 +268,182 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 			Oklab:  true,
 			Stops: []ui.GradientStop{
 				{Color: s.RGBA(shadowRGB[0], shadowRGB[1], shadowRGB[2], shadowAlpha), At: 0.0},
-				{Color: s.RGBA(shadowRGB[0], shadowRGB[1], shadowRGB[2], shadowAlpha*0.42), At: 0.52},
+				{Color: s.RGBA(shadowRGB[0], shadowRGB[1], shadowRGB[2], shadowAlpha*0.35), At: 0.55},
 				{Color: s.RGBA(shadowRGB[0], shadowRGB[1], shadowRGB[2], 0), At: 1.0},
 			},
 		}, shadowH/2)
 	}
 
-	// 2. Prepare 3D projection for the authentic AsterLab 3-blade logo.
-	cosY, sinY := math.Cos(yaw), math.Sin(yaw)
-	cosX, sinX := math.Cos(pitch), math.Sin(pitch)
-	scaleFactor := 0.68
-	if dim <= 28 {
-		scaleFactor = 0.78
-	}
-	baseScale := float64(dim) * scaleFactor / 1024.0
-	const focal = 3400.0
-	const lx0 = 512.0
-	const ly0 = 448.3555
-
-	project := func(x, y, z float64, ex, ey float32) (float32, float32) {
-		dx := x - lx0
-		dy := y - ly0
-		x1 := dx*cosY + z*sinY
-		z1 := -dx*sinY + z*cosY
-		y2 := dy*cosX - z1*sinX
-		z2 := dy*sinX + z1*cosX
-		persp := focal / (focal - z2)
-		sx := cx + ex + float32(x1*persp*baseScale)
-		sy := cy - dim*0.03 + bobY + ey + float32(y2*persp*baseScale)
-		return sx, sy
-	}
-
-	buildBladePath := func(cmds []logoCmd, z float64, ex, ey float32) *ui.Path {
-		path := &ui.Path{}
-		for _, c := range cmds {
-			switch c.op {
-			case 'M':
-				px, py := project(c.pts[0], c.pts[1], z, ex, ey)
-				path.MoveTo(px, py)
-			case 'L':
-				px, py := project(c.pts[0], c.pts[1], z, ex, ey)
-				path.LineTo(px, py)
-			case 'C':
-				c1x, c1y := project(c.pts[0], c.pts[1], z, ex, ey)
-				c2x, c2y := project(c.pts[2], c.pts[3], z, ex, ey)
-				px, py := project(c.pts[4], c.pts[5], z, ex, ey)
-				path.CubeTo(c1x, c1y, c2x, c2y, px, py)
-			case 'Z':
-				path.Close()
-			}
+	// 2. Whisper-thin optical aperture ring framing the transparent orb.
+	if dim >= 32 {
+		ringR := rad * 0.94
+		ringPath := (&ui.Path{}).Circle(cx, cy+bobY, ringR)
+		ringAlphaTop := float32(0.13 + 0.14*m)
+		ringAlphaBot := float32(0.03 + 0.05*m)
+		var ringRGB [3]uint8
+		if isDark {
+			ringRGB = [3]uint8{255, 255, 255}
+			ringAlphaTop += 0.05
+		} else {
+			ringRGB = [3]uint8{24, 24, 27}
 		}
-		return path
+		p.StrokePathGradient(ringPath, max(float32(0.75), dim*0.013), ui.LinearGradient{
+			From:  s.RGBA(ringRGB[0], ringRGB[1], ringRGB[2], ringAlphaTop),
+			To:    s.RGBA(ringRGB[0], ringRGB[1], ringRGB[2], ringAlphaBot),
+			Angle: float32(135 + phase*25),
+			Oklab: true,
+		})
 	}
 
-	// 3. Light/Dark calibrated Tri-Stream optical palettes (Design / Execution / Core).
-	var palettes [3]bladePalette
+	// 3. Pure monochrome grayscale palette (Light & Dark calibrated).
+	var tones [3]monoTone
 	if isDark {
-		palettes = [3]bladePalette{
-			{
-				topFrom: s.Hex("#ffffff"), topTo: s.Hex("#a1a1aa"),
-				side: s.Hex("#3f3f46"), rim: s.RGBA(255, 255, 255, 0.75),
-				glint: s.RGBA(255, 255, 255, 0.90),
-			},
-			{
-				topFrom: s.Hex("#fde68a"), topTo: s.Hex("#d97706"),
-				side: s.Hex("#92400e"), rim: s.RGBA(254, 243, 199, 0.78),
-				glint: s.RGBA(255, 251, 235, 0.92),
-			},
-			{
-				topFrom: s.Hex("#6ee7b7"), topTo: s.Hex("#059669"),
-				side: s.Hex("#065f46"), rim: s.RGBA(209, 250, 229, 0.78),
-				glint: s.RGBA(236, 253, 245, 0.92),
-			},
+		tones = [3]monoTone{
+			{frontRGB: [3]uint8{250, 250, 250}, backRGB: [3]uint8{113, 113, 122}, specRGB: [3]uint8{255, 255, 255}, weight: 1.18},
+			{frontRGB: [3]uint8{212, 212, 216}, backRGB: [3]uint8{82, 82, 91}, specRGB: [3]uint8{255, 255, 255}, weight: 0.96},
+			{frontRGB: [3]uint8{161, 161, 170}, backRGB: [3]uint8{63, 63, 70}, specRGB: [3]uint8{244, 244, 245}, weight: 0.78},
 		}
 	} else {
-		palettes = [3]bladePalette{
-			{
-				topFrom: s.Hex("#45454e"), topTo: s.Hex("#18181b"),
-				side: s.Hex("#09090b"), rim: s.RGBA(255, 255, 255, 0.50),
-				glint: s.RGBA(255, 255, 255, 0.85),
-			},
-			{
-				topFrom: s.Hex("#fbbf24"), topTo: s.Hex("#b45309"),
-				side: s.Hex("#78350f"), rim: s.RGBA(255, 251, 235, 0.68),
-				glint: s.RGBA(255, 251, 235, 0.90),
-			},
-			{
-				topFrom: s.Hex("#34d399"), topTo: s.Hex("#047857"),
-				side: s.Hex("#064e3b"), rim: s.RGBA(236, 253, 245, 0.65),
-				glint: s.RGBA(236, 253, 245, 0.90),
-			},
+		tones = [3]monoTone{
+			{frontRGB: [3]uint8{17, 17, 20}, backRGB: [3]uint8{113, 113, 122}, specRGB: [3]uint8{255, 255, 255}, weight: 1.18},
+			{frontRGB: [3]uint8{63, 63, 70}, backRGB: [3]uint8{148, 148, 158}, specRGB: [3]uint8{255, 255, 255}, weight: 0.96},
+			{frontRGB: [3]uint8{113, 113, 122}, backRGB: [3]uint8{180, 180, 190}, specRGB: [3]uint8{255, 255, 255}, weight: 0.78},
 		}
 	}
 
-	blades := getLogoBlades(dim <= 32)
-	zBases := [3]float64{-26, 14, 54}
-	waveAmp := 0.0
-	if !staticMode {
-		switch opts.State {
-		case OrbThinking:
-			waveAmp = 38.0
-		case OrbOpen:
-			waveAmp = 22.0
-		default:
-			waveAmp = 18.0
-		}
+	const steps = 40
+	const focal = 3.2
+	baseStroke := max(float32(1.4), dim*0.072)
+	if dim <= 28 {
+		baseStroke = max(float32(1.35), dim*0.088)
 	}
 
-	thickness := 58.0
-	slices := 6
-	if dim < 36 {
-		thickness = 28.0
-		slices = 3
-	}
+	var backSegs, frontSegs []ribbonSeg
+	for ri := 0; ri < 3; ri++ {
+		pts := make([][3]float64, steps+1)
+		for i := 0; i <= steps; i++ {
+			u := float64(i) / steps
+			lx, ly, lz := logoPoint(ri, u, phase, !staticMode)
+			sx, sy, sz := spherePoint(ri, u, phase)
 
-	rimWidth := max(float32(0.75), dim*0.014)
+			px := lx*(1-m) + sx*m
+			py := ly*(1-m) + sy*m
+			pz := lz*(1-m) + sz*m
 
-	// 4. Back-to-front tiered extrusion + top optical gradient + specular bevel + thinking wave.
-	for bi := 0; bi < 3; bi++ {
-		cmds := blades[bi]
-		pal := palettes[bi]
-		zWave := 0.0
-		if waveAmp > 0 {
-			zWave = waveAmp * math.Sin(phase-float64(bi)*0.85)
-		}
-		zTop := zBases[bi] + zWave
-
-		for si := 0; si < slices; si++ {
-			t := float64(si) / float64(slices)
-			zSlice := zTop - thickness*(1.0-t)
-			ex := float32((1.0 - t) * float64(dim) * 0.025)
-			ey := float32((1.0 - t) * float64(dim) * 0.045)
-			slicePath := buildBladePath(cmds, zSlice, ex, ey)
-			alpha := float32(0.30 + 0.60*t)
-			p.FillPath(slicePath, s.RGBA(pal.side.R, pal.side.G, pal.side.B, alpha))
-		}
-
-		topPath := buildBladePath(cmds, zTop, 0, 0)
-		p.FillPathGradient(topPath, ui.LinearGradient{
-			From:  pal.topFrom,
-			To:    pal.topTo,
-			Angle: 140,
-			Oklab: true,
-		})
-		p.StrokePathGradient(topPath, rimWidth, ui.LinearGradient{
-			From:  pal.rim,
-			To:    s.RGBA(255, 255, 255, 0),
-			Angle: 135,
-			Oklab: true,
-		})
-
-		if opts.State == OrbThinking {
-			u := math.Mod(phase/(2*math.Pi)+float64(bi)*0.33, 1.0)
-			if staticMode {
-				u = float64(bi) * 0.28
+			persp := focal / (focal - pz)
+			pts[i] = [3]float64{
+				float64(cx) + px*persp*float64(rad),
+				float64(cy+bobY) + py*persp*float64(rad),
+				pz,
 			}
-			t0 := float32(u * 0.76)
-			t1 := t0 + 0.22
-			glintPath := buildBladePath(cmds, zTop, 0, 0).Trim(t0, t1).Cap(ui.RoundCap)
-			p.StrokePath(glintPath, max(float32(1.1), dim*0.024), pal.glint)
+		}
+
+		for i := 0; i < steps; i++ {
+			p0, p1 := pts[i], pts[i+1]
+			zAvg := (p0[2] + p1[2]) * 0.5
+			zNorm := float32((zAvg/0.85 + 1) * 0.5)
+			if zNorm < 0 {
+				zNorm = 0
+			} else if zNorm > 1 {
+				zNorm = 1
+			}
+			uMid := (float64(i) + 0.5) / steps
+			taper := float32(0.58 + 0.42*math.Sin(uMid*math.Pi))
+			depthScale := float32(0.62 + 0.52*zNorm)
+			seg := ribbonSeg{
+				x0:        float32(p0[0]),
+				y0:        float32(p0[1]),
+				x1:        float32(p1[0]),
+				y1:        float32(p1[1]),
+				zAvg:      zAvg,
+				zNorm:     zNorm,
+				width:     baseStroke * tones[ri].weight * taper * depthScale,
+				ribbonIdx: ri,
+			}
+			if zAvg < 0 {
+				backSegs = append(backSegs, seg)
+			} else {
+				frontSegs = append(frontSegs, seg)
+			}
 		}
 	}
 
-	// 5. Crisp warm-amber approval indicator dot floating cleanly above Blade 1.
+	sort.Slice(backSegs, func(i, j int) bool { return backSegs[i].zAvg < backSegs[j].zAvg })
+	sort.Slice(frontSegs, func(i, j int) bool { return frontSegs[i].zAvg < frontSegs[j].zAvg })
+
+	drawSeg := func(seg ribbonSeg) {
+		tn := tones[seg.ribbonIdx]
+		rCol := lerpU8(tn.backRGB[0], tn.frontRGB[0], seg.zNorm)
+		gCol := lerpU8(tn.backRGB[1], tn.frontRGB[1], seg.zNorm)
+		bCol := lerpU8(tn.backRGB[2], tn.frontRGB[2], seg.zNorm)
+		alpha := float32(0.22) + seg.zNorm*0.74
+		path := (&ui.Path{}).MoveTo(seg.x0, seg.y0).LineTo(seg.x1, seg.y1).Cap(ui.RoundCap)
+		p.StrokePath(path, seg.width, s.RGBA(rCol, gCol, bCol, alpha))
+		if dim >= 32 && seg.zNorm > 0.68 {
+			specAlpha := (seg.zNorm - 0.68) * 0.75
+			p.StrokePath(path, max(float32(0.6), seg.width*0.26), s.RGBA(tn.specRGB[0], tn.specRGB[1], tn.specRGB[2], specAlpha))
+		}
+	}
+
+	// 4. Back hemisphere ribbons first.
+	for _, seg := range backSegs {
+		drawSeg(seg)
+	}
+
+	// 5. Monochrome 4-point companion spark (glides from upper-left balance point into sphere core).
+	sparkX := cx + rad*float32(-0.46*(1-m))
+	sparkY := cy + bobY + rad*float32(-0.42*(1-m))
+	sparkR := max(float32(2.6), dim*0.105*float32(1.0+0.18*m))
+	paintCompanionSpark(p, sparkX, sparkY, sparkR, isDark, float32(m))
+
+	// 6. Front hemisphere ribbons over the spark/nucleus for genuine 3D depth occlusion.
+	for _, seg := range frontSegs {
+		drawSeg(seg)
+	}
+
+	// 7. Monochrome architectural approval indicator dot at upper-right.
 	if opts.State == OrbApproval {
-		dotR := max(float32(3.5), dim*0.095)
-		dx := cx + dim*0.33 - dotR
-		dy := cy - dim*0.30 - dotR
+		dotR := max(float32(3.2), dim*0.09)
+		dx := cx + rad*0.72 - dotR
+		dy := cy + bobY - rad*0.72 - dotR
 		dotRect := ui.Rect{X: dx, Y: dy, W: dotR * 2, H: dotR * 2}
-		p.Fill(dotRect, s.Hex("#f59e0b"), dotR)
+		coreCol := s.Hex("#18181b")
+		if isDark {
+			coreCol = s.Hex("#fafafa")
+		}
+		p.Fill(dotRect, coreCol, dotR)
 		p.Border(dotRect, tok.Canvas, 1.5, dotR)
 	}
+}
+
+func paintCompanionSpark(p *ui.Painter, sx, sy, sr float32, isDark bool, morph float32) {
+	glowR := sr * (1.75 + 0.55*morph)
+	glowRect := ui.Rect{X: sx - glowR, Y: sy - glowR, W: glowR * 2, H: glowR * 2}
+	glowRGB := [3]uint8{24, 24, 27}
+	glowAlpha := float32(0.14 + 0.14*morph)
+	sparkCol := s.RGBA(24, 24, 27, 0.94)
+	if isDark {
+		glowRGB = [3]uint8{255, 255, 255}
+		glowAlpha = 0.24 + 0.22*morph
+		sparkCol = s.RGBA(255, 255, 255, 0.96)
+	}
+	p.FillRadialGradient(glowRect, ui.RadialGradient{
+		Center: ui.Point{X: 0.5, Y: 0.5},
+		Radius: glowR,
+		Oklab:  true,
+		Stops: []ui.GradientStop{
+			{Color: s.RGBA(glowRGB[0], glowRGB[1], glowRGB[2], glowAlpha), At: 0.0},
+			{Color: s.RGBA(glowRGB[0], glowRGB[1], glowRGB[2], 0), At: 1.0},
+		},
+	}, glowR)
+
+	// Crisp 4-point astroid star spark.
+	star := (&ui.Path{}).
+		MoveTo(sx, sy-sr).
+		QuadTo(sx, sy, sx+sr, sy).
+		QuadTo(sx, sy, sx, sy+sr).
+		QuadTo(sx, sy, sx-sr, sy).
+		QuadTo(sx, sy, sx, sy-sr).
+		Close()
+	p.FillPath(star, sparkCol)
 }

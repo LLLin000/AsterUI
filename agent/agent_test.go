@@ -77,9 +77,10 @@ func TestAsterOrbAndWelcomeHeroRender(t *testing.T) {
 				ui.Column().Children(func() {
 					ui.Row().Children(func() {
 						AsterOrb(tc.tok, OrbOptions{Size: 60, State: OrbIdle, Static: true})
+						AsterOrb(tc.tok, OrbOptions{Size: 60, UseMorph: true, Morph: 0.35, Static: true})
+						AsterOrb(tc.tok, OrbOptions{Size: 60, UseMorph: true, Morph: 0.65, Static: true})
 						AsterOrb(tc.tok, OrbOptions{Size: 60, State: OrbThinking, Static: true})
 						AsterOrb(tc.tok, OrbOptions{Size: 60, State: OrbApproval, Static: true})
-						AsterOrb(tc.tok, OrbOptions{Size: 60, State: OrbOpen, Static: true})
 						AsterOrb(tc.tok, OrbOptions{Size: 22, State: OrbIdle, Static: true})
 					})
 					FloatingOrbButton(tc.tok, OrbOptions{Size: 60, State: OrbApproval, Static: true}, nil)
