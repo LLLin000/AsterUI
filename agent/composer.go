@@ -89,6 +89,8 @@ func UsageBar(tok tokens.Tokens, usage *ui.Signal[UsageSnapshot], mode Performan
 	return ui.Row().Style(
 		s.Align(s.Center),
 		s.Gap(float32(tok.Spacing8)),
+		s.Shrink(1),
+		s.MinWidth(0),
 	).Children(func() {
 		ui.Text(func() string {
 			return usage.Get().SummaryLine(mode)
@@ -96,6 +98,7 @@ func UsageBar(tok tokens.Tokens, usage *ui.Signal[UsageSnapshot], mode Performan
 			s.FontSize(float32(tok.TextMeta)),
 			s.TextColor(tok.TextMuted),
 			s.SingleLine(true),
+			s.Ellipsis("…"),
 		)
 		warn := ui.NewMemo(func() bool { return usage.Get().BudgetWarning })
 		ui.Show(warn, func() {
@@ -183,7 +186,8 @@ func Composer(tok tokens.Tokens, opts ComposerOptions) ui.Element {
 		).Children(func() {
 			ui.Row().Style(
 				s.Align(s.Center),
-				s.Gap(float32(tok.Spacing8)),
+				s.Gap(float32(tok.Spacing4)),
+				s.Shrink(0),
 			).Children(func() {
 				if opts.OnAttach != nil {
 					components.IconButton(lucide.Paperclip(), "Attach file or image", components.ButtonGhost).OnClick(opts.OnAttach)
@@ -196,7 +200,10 @@ func Composer(tok tokens.Tokens, opts ComposerOptions) ui.Element {
 
 			ui.Row().Style(
 				s.Align(s.Center),
+				s.Justify(s.End),
 				s.Gap(float32(tok.Spacing8)),
+				s.Grow(1),
+				s.MinWidth(0),
 			).Children(func() {
 				if opts.Usage != nil {
 					UsageBar(tok, opts.Usage, opts.UsageMode)
