@@ -9,6 +9,7 @@ package agent
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -191,6 +192,25 @@ func (u UsageSnapshot) SummaryLine(mode PerformanceUsageMode) string {
 	return fmt.Sprintf("%d tok", total)
 }
 
+// TurnPartKind selects how a TurnPart renders inside an assistant turn.
+type TurnPartKind string
+
+const (
+	PartCustom    TurnPartKind = "custom"
+	PartScene     TurnPartKind = "scene"
+	PartInlineViz TurnPartKind = "inline-viz"
+)
+
+// TurnPart is one embedded block in a turn. Size is "small", "inline",
+// "medium", or "large" (empty means inline/full width); consecutive
+// small parts sit side-by-side. Render makes the part's elements in place.
+type TurnPart struct {
+	ID     string
+	Kind   TurnPartKind
+	Size   string
+	Render func()
+}
+
 // TurnModel holds Signal-backed reactive state for a single conversation turn.
 type TurnModel struct {
 	ID         string
@@ -204,7 +224,31 @@ type TurnModel struct {
 	Approval   *ui.Signal[*ApprovalSpec]
 	Error      *ui.Signal[string]
 	Status     *ui.Signal[ActivityStatus]
+	Parts      *ui.Signal[[]TurnPart]
 	EmbedView  func()
+}
+
+// UpsertPart replaces the part with p.ID in place when one exists, else
+// appends p. Empty IDs always append. Sibling parts keep their order.
+func (t *TurnModel) UpsertPart(p TurnPart) {
+	if t.Parts == nil {
+		t.Parts = ui.NewSignalFunc[[]TurnPart](nil, nil)
+	}
+	next := slices.Clone(t.Parts.Peek())
+	replaced := false
+	if p.ID != "" {
+		for i := range next {
+			if next[i].ID == p.ID {
+				next[i] = p
+				replaced = true
+				break
+			}
+		}
+	}
+	if !replaced {
+		next = append(next, p)
+	}
+	t.Parts.Set(next)
 }
 
 // StarterPrompt defines a clickable scientific quick-start suggestion for WelcomeHero.
@@ -248,5 +292,6 @@ func NewTurnModel(id string, mine bool, initialText string) *TurnModel {
 		Approval:   ui.NewSignal[*ApprovalSpec](nil),
 		Error:      ui.NewSignal(""),
 		Status:     ui.NewSignal(st),
+		Parts:      ui.NewSignalFunc[[]TurnPart](nil, nil),
 	}
 }

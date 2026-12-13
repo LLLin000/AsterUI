@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/LLLin000/AsterUI/components"
@@ -89,6 +90,17 @@ func AssistantTurn(tok tokens.Tokens, turn *TurnModel, opts TurnOptions) ui.Elem
 				markdown.Stream(turn.Text, turn.Done, mdOpts)
 			})
 
+			if turn.Parts != nil {
+				hasParts := ui.NewMemo(func() bool {
+					return len(turn.Parts.Get()) > 0
+				})
+				ui.Show(hasParts, func() {
+					ui.Dynamic(func() {
+						renderTurnParts(tok, turn.Parts.Get())
+					})
+				})
+			}
+
 			if turn.EmbedView != nil {
 				turn.EmbedView()
 			}
@@ -136,6 +148,42 @@ func AssistantTurn(tok tokens.Tokens, turn *TurnModel, opts TurnOptions) ui.Elem
 			})
 		})
 	})
+}
+
+// renderTurnParts renders parts in order: consecutive "small" parts share a
+// wrapping row so two small widgets sit side-by-side; every other size
+// renders at full column width.
+func renderTurnParts(tok tokens.Tokens, parts []TurnPart) {
+	var small []TurnPart
+	flushSmall := func() {
+		if len(small) == 0 {
+			return
+		}
+		group := slices.Clone(small)
+		small = small[:0]
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Wrap(true),
+			s.Gap(float32(tok.Spacing8)),
+		).Children(func() {
+			for _, p := range group {
+				if p.Render != nil {
+					p.Render()
+				}
+			}
+		})
+	}
+	for _, p := range parts {
+		if p.Size == "small" {
+			small = append(small, p)
+			continue
+		}
+		flushSmall()
+		if p.Render != nil {
+			p.Render()
+		}
+	}
+	flushSmall()
 }
 
 // WelcomeHero renders the empty-state hero anchored by a 56px 3D AsterOrb
