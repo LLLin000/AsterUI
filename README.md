@@ -19,6 +19,7 @@ A calm, museum-grade **90/10 monochrome paper** UI toolkit for native desktop an
 | `icons/lucide` | Full Lucide SVG icon set lazily parsed via `ui.MustParseSVG` |
 | `components` | Core Signals controls (`Button`, `IconButton`, `Badge`, `Checkbox`, `Switch`, `Slider`, `TextBox`, `NumberInput`, `Select`, `TagInput`, `Tabs`, `Breadcrumbs`, `Spinner`, `Collapsible`), overlays (`Dialog`, `AlertDialog`, `Popover`, `Tooltip`, `Toasts`), and data views (`List`, `Table`, `Tree`, `Split`, `Sidebar`, `SettingsGroup`) |
 | `craft` | Signature high-craft primitives (`ElevationCard`, `TopLitBorder`, `RecessedWell`, `SharedPill`, `NumericRoll`, `ScrubNumber`, `ListItem` with `HoverEndSlot`, `FilterBar`, `SidePeek`, safe-triangle `ContextMenu`, and `402×874` mobile spec components) |
+| `agent` | Reusable AI agent conversation & harness primitives (`UserBubble`, `AssistantTurn` with `markdown.Stream`, `Trajectory`, `ApprovalCard`, `Composer`, `EffortPicker`, `UsageBar`, `CitationBar`, `SummaryCard`, `WriteOnlySecretField`) |
 | `gallery` | Reusable 5-section showcase (`gallery.App`) covering Tokens, Craft, Controls, Data & Overlays, and Mobile `402×874` Spec |
 
 ## Installation
