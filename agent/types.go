@@ -185,6 +185,27 @@ type TurnModel struct {
 	EmbedView  func()
 }
 
+// StarterPrompt defines a clickable scientific quick-start suggestion for WelcomeHero.
+type StarterPrompt struct {
+	Title    string
+	Subtitle string
+	Prompt   string
+}
+
+// OrbState maps the turn's live status to the matching 3D AsterOrb state.
+func (t *TurnModel) OrbState() OrbState {
+	if t == nil {
+		return OrbIdle
+	}
+	if t.Approval.Get() != nil {
+		return OrbApproval
+	}
+	if !t.Done.Get() || t.Status.Get() == StatusRunning {
+		return OrbThinking
+	}
+	return OrbIdle
+}
+
 // NewTurnModel initializes all reactive signals for a turn.
 func NewTurnModel(id string, mine bool, initialText string) *TurnModel {
 	st := StatusRunning

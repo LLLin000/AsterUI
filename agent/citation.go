@@ -5,12 +5,13 @@ import (
 
 	"github.com/LLLin000/AsterUI/components"
 	"github.com/LLLin000/AsterUI/icons/lucide"
+	"github.com/LLLin000/AsterUI/motion"
 	"github.com/LLLin000/AsterUI/tokens"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// CitationBar renders clickable evidence source chips (doi://, pmid://, source://).
+// CitationBar renders compact borderless evidence source pills (doi://, pmid://, source://).
 func CitationBar(tok tokens.Tokens, items []CitationItem, onOpen func(CitationItem)) ui.Element {
 	return ui.Row().Style(
 		s.Width(s.Fill),
@@ -23,14 +24,33 @@ func CitationBar(tok tokens.Tokens, items []CitationItem, onOpen func(CitationIt
 			if lbl == "" {
 				lbl = it.URI
 			}
-			components.ButtonWith(lbl, components.ButtonOptions{
-				Variant:     components.ButtonOutline,
-				LeadingIcon: lucide.BookOpen(),
-			}).OnClick(func() {
-				if onOpen != nil {
-					onOpen(it)
-				}
-			})
+			ui.ButtonBase().
+				Label(lbl).
+				Style(
+					s.Direction(s.Horizontal),
+					s.Align(s.Center),
+					s.Gap(float32(tok.Spacing4)),
+					s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
+					s.Radius(float32(tok.PillRadius)),
+					s.Background(tok.ElementBg),
+					s.Hover(s.Background(tok.AccentSoftBg)),
+					s.Cursor(s.CursorPointer),
+					motion.TactilePress(),
+				).
+				Children(func() {
+					components.IconBoxSized(lucide.BookOpen(), tok.IconSm, tok.Accent)
+					ui.Text(lbl).Style(
+						s.FontSize(float32(tok.TextMeta)),
+						s.FontWeight(s.Medium),
+						s.TextColor(tok.Text),
+						s.SingleLine(true),
+					)
+				}).
+				OnClick(func() {
+					if onOpen != nil {
+						onOpen(it)
+					}
+				})
 		}
 	})
 }

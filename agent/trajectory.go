@@ -11,8 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// Trajectory renders a single hairline-grouped collapsible reasoning & tool
-// execution timeline (zero nested card-in-card borders).
+// Trajectory renders a whisper-quiet collapsible reasoning & tool execution
+// timeline with a left vertical rail (zero nested bordered boxes).
 func Trajectory(
 	tok tokens.Tokens,
 	thinking *ui.Signal[string],
@@ -23,71 +23,109 @@ func Trajectory(
 	if mode == TranscriptCompact {
 		return ui.Box()
 	}
-	return ui.Box().Style(
+	return ui.Column().Style(
 		s.Width(s.Fill),
 		s.NoShrink(true),
-		s.Background(tok.Surface),
-		s.BorderWidth(1),
-		s.BorderColor(tok.BorderSubtle),
-		s.Radius(float32(tok.PanelRadius)),
-		s.Padding(float32(tok.Spacing4)),
+		s.Gap(float32(tok.Spacing4)),
 	).Children(func() {
-		headerLabel := func() string {
-			acts := activities.Get()
-			if len(acts) == 0 {
-				if strings.TrimSpace(thinking.Get()) != "" {
-					return "Reasoning"
-				}
-				return "Trajectory"
+		acts := activities.Get()
+		var totalMs int64
+		running := 0
+		failed := 0
+		for _, a := range acts {
+			totalMs += a.DurationMs
+			if a.Status == StatusRunning {
+				running++
+			} else if a.Status == StatusFailed {
+				failed++
 			}
-			running := 0
-			failed := 0
-			for _, a := range acts {
-				if a.Status == StatusRunning {
-					running++
-				} else if a.Status == StatusFailed {
-					failed++
-				}
-			}
-			if running > 0 {
-				return fmt.Sprintf("Working · %d step(s)", len(acts))
-			}
-			if failed > 0 {
-				return fmt.Sprintf("Completed with %d error(s) · %d step(s)", failed, len(acts))
-			}
-			return fmt.Sprintf("Completed · %d step(s)", len(acts))
-		}()
+		}
 
-		components.Collapsible(headerLabel, expanded, func() {
-			ui.Column().Style(
+		headerLabel := "Reasoning"
+		if len(acts) > 0 {
+			switch {
+			case running > 0:
+				headerLabel = fmt.Sprintf("Working · %d step(s)", len(acts))
+			case failed > 0:
+				headerLabel = fmt.Sprintf("Completed with %d error(s) · %d step(s)", failed, len(acts))
+			case totalMs > 0:
+				headerLabel = fmt.Sprintf("Completed · %d steps (%d ms)", len(acts), totalMs)
+			default:
+				headerLabel = fmt.Sprintf("Completed · %d step(s)", len(acts))
+			}
+		}
+
+		co := ui.CollapsibleBase(expanded)
+		co.Trigger.Label(headerLabel).Style(
+			s.Direction(s.Horizontal),
+			s.Align(s.Center),
+			s.AlignSelf(s.Start),
+			s.Gap(float32(tok.Spacing8)),
+			s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
+			s.Radius(float32(tok.PillRadius)),
+			s.Background(tok.ElementBg),
+			s.Hover(s.Background(tok.ElementHover)),
+			s.Cursor(s.CursorPointer),
+		).Children(func() {
+			icon := lucide.Sparkles()
+			iconCol := tok.Accent
+			if running > 0 {
+				icon = lucide.Loader()
+			} else if failed > 0 {
+				icon = lucide.CircleAlert()
+				iconCol = tok.Danger
+			}
+			components.IconBoxSized(icon, tok.IconSm, iconCol)
+			ui.Text(headerLabel).Style(
+				s.FontSize(float32(tok.TextMeta)),
+				s.FontWeight(s.Medium),
+				s.TextColor(tok.TextMuted),
+				s.SingleLine(true),
+			)
+			chev := lucide.ChevronRight()
+			if expanded.Get() {
+				chev = lucide.ChevronDown()
+			}
+			components.IconBoxSized(chev, tok.IconSm, tok.TextMuted)
+		})
+
+		ui.Show(expanded, func() {
+			ui.Row().Style(
 				s.Width(s.Fill),
-				s.Gap(float32(tok.Spacing4)),
-				s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
+				s.Padding(float32(tok.Spacing4), 0, float32(tok.Spacing4), float32(tok.Spacing8)),
+				s.Gap(float32(tok.Spacing12)),
 			).Children(func() {
-				th := strings.TrimSpace(thinking.Get())
-				if th != "" && (mode == TranscriptDetailed || mode == TranscriptVerbose) {
-					ui.Text(th).Selectable().Style(
-						s.FontSize(float32(tok.TextMeta)),
-						s.TextColor(tok.TextMuted),
-					)
-				}
-				acts := activities.Get()
-				for i, act := range acts {
-					if i > 0 {
-						components.HairlineDivider()
+				// Left vertical timeline rail
+				ui.Box().Style(
+					s.Width(2),
+					s.Background(tok.BorderSubtle),
+					s.Radius(1),
+				)
+				ui.Column().Style(
+					s.Grow(1),
+					s.Gap(float32(tok.Spacing4)),
+				).Children(func() {
+					th := strings.TrimSpace(thinking.Get())
+					if th != "" && (mode == TranscriptDetailed || mode == TranscriptVerbose) {
+						ui.Text(th).Selectable().Style(
+							s.FontSize(float32(tok.TextMeta)),
+							s.TextColor(tok.TextMuted),
+						)
 					}
-					renderActivityRow(tok, act, mode == TranscriptVerbose)
-				}
+					for _, act := range acts {
+						renderTimelineRow(tok, act, mode == TranscriptVerbose)
+					}
+				})
 			})
 		})
 	})
 }
 
-func renderActivityRow(tok tokens.Tokens, act ActivityItem, showOutput bool) {
+func renderTimelineRow(tok tokens.Tokens, act ActivityItem, showOutput bool) {
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Padding(float32(tok.Spacing4), 0),
-		s.Gap(float32(tok.Spacing4)),
+		s.Padding(2, 0),
+		s.Gap(2),
 	).Children(func() {
 		ui.Row().Style(
 			s.Width(s.Fill),
@@ -108,7 +146,7 @@ func renderActivityRow(tok tokens.Tokens, act ActivityItem, showOutput bool) {
 				}
 				ui.Text(label).Style(
 					s.FontSize(float32(tok.TextMeta)),
-					s.FontWeight(s.Medium),
+					s.FontWeight(s.Semibold),
 					s.TextColor(tok.Text),
 					s.SingleLine(true),
 				)
@@ -123,7 +161,7 @@ func renderActivityRow(tok tokens.Tokens, act ActivityItem, showOutput bool) {
 			if act.DurationMs > 0 {
 				ui.Text(fmt.Sprintf("%d ms", act.DurationMs)).Style(
 					s.FontSize(float32(tok.TextMeta)),
-					s.TextColor(tok.TextMuted),
+					s.TextColor(tok.TextPlaceholder),
 					s.SingleLine(true),
 				)
 			}

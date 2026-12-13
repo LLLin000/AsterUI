@@ -5,49 +5,67 @@ import (
 
 	"github.com/LLLin000/AsterUI/components"
 	"github.com/LLLin000/AsterUI/icons/lucide"
+	"github.com/LLLin000/AsterUI/motion"
 	"github.com/LLLin000/AsterUI/tokens"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
-// ComposerOptions configures the agent prompt composer and telemetry footer.
+// ComposerOptions configures the floating elevated prompt capsule and footer telemetry.
 type ComposerOptions struct {
 	Input       *ui.Signal[string]
 	Streaming   *ui.Signal[bool]
 	Effort      *ui.Signal[EffortLevel]
 	Usage       *ui.Signal[UsageSnapshot]
 	UsageMode   PerformanceUsageMode
+	ModelLabel  string
 	Placeholder string
 	OnSend      func(string)
 	OnSteer     func(string)
 	OnStop      func()
 }
 
-// EffortPicker renders a stepped reasoning effort selector (Off / Low / Medium / High).
+// EffortPicker renders a compact clickable pill that cycles reasoning effort
+// (Off -> Low -> Medium -> High) cleanly on both desktop and 402x874 mobile.
 func EffortPicker(tok tokens.Tokens, effort *ui.Signal[EffortLevel]) ui.Element {
-	levels := EffortLevels()
-	labels := make([]string, len(levels))
-	for i, lv := range levels {
-		labels[i] = lv.Label()
+	if effort == nil {
+		return ui.Box()
 	}
-	idx := ui.NewSignal(effortIndex(effort.Peek()))
-	ui.Effect(func() {
-		i := idx.Get()
-		if i >= 0 && i < len(levels) {
-			effort.Set(levels[i])
-		}
-	})
-	return ui.Row().Style(
-		s.Align(s.Center),
-		s.Gap(float32(tok.Spacing8)),
-	).Children(func() {
-		ui.Text("Reasoning").Style(
-			s.FontSize(float32(tok.TextMeta)),
-			s.TextColor(tok.TextMuted),
-			s.SingleLine(true),
-		)
-		components.Segmented(idx, labels...)
-	})
+	levels := EffortLevels()
+	return ui.ButtonBase().
+		Label("Cycle reasoning effort").
+		Style(
+			s.Direction(s.Horizontal),
+			s.Align(s.Center),
+			s.Gap(float32(tok.Spacing4)),
+			s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
+			s.Radius(float32(tok.PillRadius)),
+			s.Background(tok.ElementBg),
+			s.Hover(s.Background(tok.ElementHover)),
+			s.Cursor(s.CursorPointer),
+			s.NoShrink(true),
+			motion.TactilePress(),
+		).
+		Children(func() {
+			col := tok.Accent
+			if effort.Get() == EffortOff {
+				col = tok.TextMuted
+			}
+			components.IconBoxSized(lucide.Sparkles(), tok.IconSm, col)
+			ui.Text(func() string {
+				return effort.Get().Label()
+			}).Style(
+				s.FontSize(float32(tok.TextMeta)),
+				s.FontWeight(s.Medium),
+				s.TextColor(tok.Text),
+				s.SingleLine(true),
+			)
+		}).
+		OnClick(func() {
+			cur := effort.Peek()
+			next := (effortIndex(cur) + 1) % len(levels)
+			effort.Set(levels[next])
+		})
 }
 
 func effortIndex(lv EffortLevel) int {
@@ -79,8 +97,8 @@ func UsageBar(tok tokens.Tokens, usage *ui.Signal[UsageSnapshot], mode Performan
 	})
 }
 
-// Composer renders the input box, reasoning effort control, Send/Steer/Stop
-// actions, and footer UsageBar.
+// Composer renders a floating elevated capsule (borderless transparent input,
+// compact Effort pill + Model badge on left, Usage + circular Send/Stop on right).
 func Composer(tok tokens.Tokens, opts ComposerOptions) ui.Element {
 	ph := opts.Placeholder
 	if ph == "" {
@@ -110,62 +128,106 @@ func Composer(tok tokens.Tokens, opts ComposerOptions) ui.Element {
 		s.Background(tok.Surface),
 		s.BorderWidth(1),
 		s.BorderColor(tok.BorderSubtle),
-		s.Radius(float32(tok.PanelRadius)),
-		s.Padding(float32(tok.Spacing12)),
+		s.Radius(20),
+		s.Padding(float32(tok.Spacing8), float32(tok.Spacing12)),
 		s.Gap(float32(tok.Spacing8)),
+		s.Shadow(
+			s.BoxShadow{Y: 2, Blur: 8, Color: s.RGBA(15, 23, 42, 0.04)},
+			s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(15, 23, 42, 0.06)},
+		),
 	).Children(func() {
-		ui.Row().Style(
+		in := ui.TextInput(opts.Input).
+			Placeholder(ph).
+			OnSubmit(send)
+		in.Style(
 			s.Width(s.Fill),
-			s.Align(s.Center),
-			s.Gap(float32(tok.Spacing8)),
-		).Children(func() {
-			in := components.TextBox(opts.Input, components.TextBoxOptions{
-				Placeholder: ph,
-			})
-			in.OnSubmit(send)
-			in.Style(s.Grow(1))
-
-			ui.Show(opts.Streaming, func() {
-				ui.Row().Style(s.Gap(float32(tok.Spacing8))).Children(func() {
-					if opts.OnSteer != nil {
-						components.ButtonWith("Steer", components.ButtonOptions{
-							Variant: components.ButtonOutline,
-						}).OnClick(send).Disabled(func() bool {
-							return strings.TrimSpace(opts.Input.Get()) == ""
-						})
-					}
-					components.ButtonWith("Stop", components.ButtonOptions{
-						Variant:     components.ButtonDanger,
-						LeadingIcon: lucide.Square(),
-					}).OnClick(func() {
-						if opts.OnStop != nil {
-							opts.OnStop()
-						}
-					})
-				})
-			}, func() {
-				components.ButtonWith("Send", components.ButtonOptions{
-					Variant:     components.ButtonPrimary,
-					LeadingIcon: lucide.Send(),
-				}).OnClick(send).Disabled(func() bool {
-					return strings.TrimSpace(opts.Input.Get()) == ""
-				})
-			})
-		})
+			s.MinHeight(36),
+			s.Padding(float32(tok.Spacing4), float32(tok.Spacing4)),
+			s.Background(s.Transparent),
+			s.BorderWidth(0),
+			s.FontSize(float32(tok.TextBody)),
+			s.TextColor(tok.Text),
+			s.PlaceholderColor(tok.TextPlaceholder),
+		)
 
 		ui.Row().Style(
 			s.Width(s.Fill),
-			s.Wrap(true),
 			s.Align(s.Center),
 			s.Justify(s.SpaceBetween),
 			s.Gap(float32(tok.Spacing8)),
 		).Children(func() {
-			if opts.Effort != nil {
-				EffortPicker(tok, opts.Effort)
-			}
-			if opts.Usage != nil {
-				UsageBar(tok, opts.Usage, opts.UsageMode)
-			}
+			ui.Row().Style(
+				s.Align(s.Center),
+				s.Gap(float32(tok.Spacing8)),
+			).Children(func() {
+				if opts.Effort != nil {
+					EffortPicker(tok, opts.Effort)
+				}
+				if strings.TrimSpace(opts.ModelLabel) != "" {
+					ui.Text(opts.ModelLabel).Style(
+						s.FontSize(float32(tok.TextMeta)),
+						s.TextColor(tok.TextPlaceholder),
+						s.SingleLine(true),
+					)
+				}
+			})
+
+			ui.Row().Style(
+				s.Align(s.Center),
+				s.Gap(float32(tok.Spacing8)),
+			).Children(func() {
+				if opts.Usage != nil {
+					UsageBar(tok, opts.Usage, opts.UsageMode)
+				}
+				ui.Show(opts.Streaming, func() {
+					ui.Row().Style(s.Align(s.Center), s.Gap(float32(tok.Spacing8))).Children(func() {
+						if opts.OnSteer != nil {
+							components.ButtonWith("Steer", components.ButtonOptions{
+								Variant: components.ButtonOutline,
+							}).OnClick(send).Disabled(func() bool {
+								return strings.TrimSpace(opts.Input.Get()) == ""
+							})
+						}
+						circleActionBtn(tok, lucide.Square(), "Stop generation", tok.Danger, s.Hex("#ffffff"), func() bool { return false }, func() {
+							if opts.OnStop != nil {
+								opts.OnStop()
+							}
+						})
+					})
+				}, func() {
+					circleActionBtn(tok, lucide.ArrowUp(), "Send message", tok.Accent, tok.AccentText, func() bool {
+						return strings.TrimSpace(opts.Input.Get()) == ""
+					}, send)
+				})
+			})
 		})
 	})
+}
+
+func circleActionBtn(tok tokens.Tokens, icon *ui.SVG, label string, bg, fg s.Color, disabled func() bool, onClick func()) {
+	btn := ui.ButtonBase().
+		Label(label).
+		Disabled(disabled).
+		Style(
+			s.Width(32),
+			s.Height(32),
+			s.Radius(float32(tok.PillRadius)),
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.Background(bg),
+			s.Disabled(s.Background(tok.ElementDisabled)),
+			s.Cursor(s.CursorPointer),
+			s.NoShrink(true),
+			motion.TactilePress(),
+		).
+		Children(func() {
+			col := fg
+			if disabled() {
+				col = tok.TextDisabled
+			}
+			components.IconBoxSized(icon, tok.IconSm, col)
+		})
+	if onClick != nil {
+		btn.OnClick(onClick)
+	}
 }

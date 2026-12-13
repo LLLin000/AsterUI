@@ -3,6 +3,10 @@ package agent
 import (
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/LLLin000/AsterUI/tokens"
+	"github.com/egoist/mygo/ui"
 )
 
 func TestMaskSecret(t *testing.T) {
@@ -57,5 +61,20 @@ func TestNewTurnModelAndEffortLevels(t *testing.T) {
 	}
 	if got := effortIndex(EffortHigh); got != 3 {
 		t.Fatalf("effortIndex(high) = %d, want 3", got)
+	}
+}
+
+func TestAsterOrbAndWelcomeHeroRender(t *testing.T) {
+	tt := ui.NewTesterWith(func() {
+		tok := tokens.LightTokens()
+		ui.Column().Children(func() {
+			AsterOrb(tok, OrbOptions{Size: 56, State: OrbThinking, Static: true})
+			FloatingOrbButton(tok, OrbOptions{Size: 56, State: OrbApproval, Static: true}, nil)
+			WelcomeHero(tok, []StarterPrompt{{Title: "Dilution", Prompt: "calc"}}, true, nil)
+		})
+	}, 480, 420, ui.TesterOptions{})
+	tt.Advance(100 * time.Millisecond)
+	if tt.Image() == nil {
+		t.Fatal("expected non-nil rendered image for AsterOrb")
 	}
 }
