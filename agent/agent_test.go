@@ -65,16 +65,31 @@ func TestNewTurnModelAndEffortLevels(t *testing.T) {
 }
 
 func TestAsterOrbAndWelcomeHeroRender(t *testing.T) {
-	tt := ui.NewTesterWith(func() {
-		tok := tokens.LightTokens()
-		ui.Column().Children(func() {
-			AsterOrb(tok, OrbOptions{Size: 56, State: OrbThinking, Static: true})
-			FloatingOrbButton(tok, OrbOptions{Size: 56, State: OrbApproval, Static: true}, nil)
-			WelcomeHero(tok, []StarterPrompt{{Title: "Dilution", Prompt: "calc"}}, true, nil)
+	for _, tc := range []struct {
+		name string
+		tok  tokens.Tokens
+	}{
+		{"light", tokens.LightTokens()},
+		{"dark", tokens.DarkTokens()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tt := ui.NewTesterWith(func() {
+				ui.Column().Children(func() {
+					ui.Row().Children(func() {
+						AsterOrb(tc.tok, OrbOptions{Size: 60, State: OrbIdle, Static: true})
+						AsterOrb(tc.tok, OrbOptions{Size: 60, State: OrbThinking, Static: true})
+						AsterOrb(tc.tok, OrbOptions{Size: 60, State: OrbApproval, Static: true})
+						AsterOrb(tc.tok, OrbOptions{Size: 60, State: OrbOpen, Static: true})
+						AsterOrb(tc.tok, OrbOptions{Size: 22, State: OrbIdle, Static: true})
+					})
+					FloatingOrbButton(tc.tok, OrbOptions{Size: 60, State: OrbApproval, Static: true}, nil)
+					WelcomeHero(tc.tok, []StarterPrompt{{Title: "Dilution", Prompt: "calc"}}, true, nil)
+				})
+			}, 520, 460, ui.TesterOptions{Dark: tc.name == "dark"})
+			tt.Advance(100 * time.Millisecond)
+			if tt.Image() == nil {
+				t.Fatal("expected non-nil rendered image for AsterOrb")
+			}
 		})
-	}, 480, 420, ui.TesterOptions{})
-	tt.Advance(100 * time.Millisecond)
-	if tt.Image() == nil {
-		t.Fatal("expected non-nil rendered image for AsterOrb")
 	}
 }
