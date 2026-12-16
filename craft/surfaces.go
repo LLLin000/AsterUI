@@ -224,9 +224,10 @@ func Keycap(tok tokens.Tokens, chord string) ui.Element {
 					if k == "" {
 						continue
 					}
+					keyPadY := float32(tok.Spacing4) * 0.5
 					ui.Row().Style(
 						RecessedWellStyle(tok),
-						s.Padding(float32(tok.Spacing4)*0.5, float32(tok.Spacing4)),
+						s.Padding(keyPadY, float32(tok.Spacing4)),
 						s.Radius(float32(tok.ControlRadius)),
 						s.Align(s.Center),
 						s.Justify(s.Center),

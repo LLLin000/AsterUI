@@ -240,6 +240,7 @@ type Tokens struct {
 	GhostSelected   s.Color
 	DropTargetBg    s.Color
 	DropTargetBorder s.Color
+	TableStripe     s.Color
 
 	// Chrome & card aliases
 	RailBackground    s.Color
@@ -522,6 +523,7 @@ func populateAliases(t Tokens) Tokens {
 		t.TextDisabled = t.TextMuted.Alpha(0.48)
 		t.DropTargetBg = t.Accent.Alpha(0.16)
 		t.DropTargetBorder = t.Accent.Alpha(0.75)
+		t.TableStripe = s.RGBA(255, 255, 255, 0.025)
 	} else {
 		t.BorderSubtle = t.Border.Alpha(0.65)
 		t.TopHighlight = s.Transparent
@@ -545,6 +547,7 @@ func populateAliases(t Tokens) Tokens {
 		t.TextDisabled = t.TextMuted.Alpha(0.45)
 		t.DropTargetBg = t.Accent.Alpha(0.10)
 		t.DropTargetBorder = t.Accent.Alpha(0.65)
+		t.TableStripe = s.RGBA(15, 23, 42, 0.025)
 	}
 	t.MaskSolid = s.RGB(0, 0, 0)
 	t.BorderFocused = t.Accent

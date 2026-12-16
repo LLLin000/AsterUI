@@ -143,14 +143,13 @@ func Composer(tok tokens.Tokens, opts ComposerOptions) ui.Element {
 		s.Width(s.Fill),
 		s.NoShrink(true),
 		s.Background(tok.Surface),
-		s.BorderWidth(1),
-		s.BorderColor(tok.BorderSubtle),
-		s.Radius(20),
+		tokens.TopLitBorder(tok, 1),
+		s.Radius(float32(tok.DialogRadius)),
 		s.Padding(float32(tok.Spacing8), float32(tok.Spacing12)),
 		s.Gap(float32(tok.Spacing8)),
 		s.Shadow(
-			s.BoxShadow{Y: 2, Blur: 8, Color: s.RGBA(15, 23, 42, 0.04)},
-			s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(15, 23, 42, 0.06)},
+			s.BoxShadow{Y: 2, Blur: 8, Color: tok.ShadowAmbient},
+			s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowColor},
 		),
 	).Children(func() {
 		if opts.ModelPickerOpen != nil && len(opts.Models) > 0 {
@@ -217,7 +216,7 @@ func Composer(tok tokens.Tokens, opts ComposerOptions) ui.Element {
 								return strings.TrimSpace(opts.Input.Get()) == ""
 							})
 						}
-						circleActionBtn(tok, lucide.Square(), "Stop generation", tok.Danger, s.Hex("#ffffff"), func() bool { return false }, func() {
+						circleActionBtn(tok, lucide.Square(), "Stop generation", tok.Danger, tok.AccentText, func() bool { return false }, func() {
 							if opts.OnStop != nil {
 								opts.OnStop()
 							}

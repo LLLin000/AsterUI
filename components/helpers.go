@@ -29,8 +29,8 @@ var (
 		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, true, false, 1).BorderSubtle,
 	)
 	ldTableStripe = s.LightDark(
-		s.RGBA(15, 23, 42, 0.025),
-		s.RGBA(255, 255, 255, 0.025),
+		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, false, false, 1).TableStripe,
+		tokens.TokensForConfig(tokens.PresetPaper, tokens.DensityDefault, true, false, 1).TableStripe,
 	)
 )
 

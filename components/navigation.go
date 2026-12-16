@@ -44,9 +44,11 @@ func buildSegmentedTabs(selected *ui.Signal[int], labels []string) ui.Element {
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				tokens.RecessedWellStyle(tok),
+				s.BorderWidth(1),
+				s.BorderColor(tok.BorderSubtle),
 				s.Padding(float32(tok.Spacing4)),
 				s.Gap(float32(tok.Spacing4)),
-				s.Radius(float32(tok.ControlRadius)+2),
+				s.Radius(float32(tok.ControlRadius)),
 			)
 		}),
 	)
@@ -59,19 +61,35 @@ func buildSegmentedTabs(selected *ui.Signal[int], labels []string) ui.Element {
 				s.Cursor(s.CursorPointer),
 				s.NoWrap(true),
 			).Style(
+				motion.TactilePress(),
 				ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Colors: true}),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
+					pad := tok.Spacing4
+					innerRadius := tokens.ConcentricRadius(float32(tok.ControlRadius), float32(pad))
+					checkedShadow := s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient})
+					if tok.Dark {
+						checkedShadow = s.Shadow(
+							s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
+							s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient},
+						)
+					}
 					return s.Of(
-						s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
-						s.Radius(tok.InnerControlRadius(2)),
+						s.Padding(float32(pad), float32(tok.Spacing12)),
+						s.Radius(innerRadius),
+						s.BorderWidth(1),
+						s.BorderColor(s.Transparent),
 						s.FontSize(float32(tok.TextData)),
 						s.TextColor(tok.TextMuted),
-						s.Hover(s.TextColor(tok.Text)),
+						s.Hover(s.Background(tok.GhostHover), s.TextColor(tok.Text)),
+						s.Pressed(s.Background(tok.GhostActive), s.TextColor(tok.Text)),
+						s.FocusVisible(s.BorderColor(tok.BorderFocused)),
+						s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
 						s.Checked(
 							s.Background(tok.Surface),
+							s.BorderColor(tok.BorderSubtle),
 							s.TextColor(tok.Text),
 							s.FontWeight(s.Semibold),
-							s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient}),
+							checkedShadow,
 						),
 					)
 				}),
@@ -109,6 +127,7 @@ func buildHighlightTabs(selected *ui.Signal[int], labels []string) ui.Element {
 				s.Cursor(s.CursorPointer),
 				s.NoWrap(true),
 			).Style(
+				motion.TactilePress(),
 				ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Instant), Colors: true}),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
 					return s.Of(
@@ -118,6 +137,9 @@ func buildHighlightTabs(selected *ui.Signal[int], labels []string) ui.Element {
 						s.FontSize(float32(tok.TextData)),
 						s.TextColor(tok.TextMuted),
 						s.Hover(s.Background(tok.GhostHover), s.TextColor(tok.Text)),
+						s.Pressed(s.Background(tok.GhostActive), s.TextColor(tok.Text)),
+						s.FocusVisible(s.Background(tok.GhostHover), s.TextColor(tok.Text)),
+						s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
 						s.Checked(s.Background(tok.SelectedRow), s.TextColor(tok.Text), s.FontWeight(s.Semibold)),
 					)
 				}),
@@ -182,12 +204,16 @@ func Collapsible(label string, open *ui.Signal[bool], fn func()) ui.Element {
 			s.Align(s.Center),
 			s.Cursor(s.CursorPointer),
 		).Style(
+			motion.TactilePress(),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				return s.Of(
 					s.Padding(float32(tok.Spacing8), float32(tok.Spacing12)),
 					s.Radius(float32(tok.ControlRadius)),
 					s.Gap(float32(tok.Spacing8)),
 					s.Hover(s.Background(tok.GhostHover)),
+					s.Pressed(s.Background(tok.GhostActive)),
+					s.FocusVisible(s.Background(tok.GhostHover)),
+					s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
 				)
 			}),
 		).Children(func() {

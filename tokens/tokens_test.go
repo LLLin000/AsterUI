@@ -41,6 +41,7 @@ func TestRequiredTokensSet(t *testing.T) {
 				{"Warning", tok.Warning},
 				{"Danger", tok.Danger},
 				{"Scrim", tok.Scrim},
+				{"TableStripe", tok.TableStripe},
 			}
 			for _, c := range checks {
 				if !c.col.IsSet() {

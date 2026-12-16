@@ -51,10 +51,13 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, colum
 			RowStyle(s.Radius(float32(tok.ControlRadius)))
 	}
 	tb.Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+		borderAttr := s.Of(s.BorderWidth(1), s.BorderColor(tok.BorderSubtle))
+		if tok.Dark {
+			borderAttr = tokens.TopLitBorder(tok, 1)
+		}
 		return s.Of(
 			s.Background(tok.Surface),
-			s.BorderWidth(1),
-			s.BorderColor(tok.BorderSubtle),
+			borderAttr,
 			s.Radius(float32(tok.PanelRadius)),
 		)
 	}))
@@ -201,10 +204,13 @@ func SettingsGroup(title string, fn func()) ui.Element {
 			s.Width(s.Fill),
 			s.Gap(1),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
+				borderAttr := s.Of(s.BorderWidth(1), s.BorderColor(tok.BorderSubtle))
+				if tok.Dark {
+					borderAttr = tokens.TopLitBorder(tok, 1)
+				}
 				return s.Of(
 					s.Background(tok.Surface),
-					s.BorderWidth(1),
-					s.BorderColor(tok.BorderSubtle),
+					borderAttr,
 					s.Radius(float32(tok.PanelRadius)),
 				)
 			}),

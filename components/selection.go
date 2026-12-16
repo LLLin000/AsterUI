@@ -10,12 +10,13 @@ import (
 
 // Checkbox builds an accessible checkbox backed by ui.CheckboxBase.
 func Checkbox(checked *ui.Signal[bool], label string) ui.Element {
-	el := ui.CheckboxBase(checked).BaseStyle(
+	el := ui.CheckboxBase(checked).Group().BaseStyle(
 		s.Direction(s.Horizontal),
 		s.Align(s.Center),
 		s.Cursor(s.CursorPointer),
 		s.NoShrink(true),
 	).Style(
+		motion.TactilePress(),
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				s.Gap(float32(tok.Spacing8)),
@@ -38,13 +39,15 @@ func Checkbox(checked *ui.Signal[bool], label string) ui.Element {
 			ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Instant), Colors: true}),
 			s.Dynamic(func() s.Attr {
 				tok := Tokens()
-				r := tok.InnerControlRadius(2)
+				r := tok.InnerControlRadius(tok.Spacing4 / 2)
 				if checked.Get() {
 					return s.Of(
 						s.Radius(r),
 						s.Background(tok.Accent),
 						s.BorderWidth(1),
 						s.BorderColor(tok.Accent),
+						s.GroupHover(s.Background(tok.AccentHover), s.BorderColor(tok.AccentHover)),
+						s.Disabled(s.Background(tok.ElementDisabled), s.BorderColor(tok.BorderDisabled)),
 					)
 				}
 				return s.Of(
@@ -52,6 +55,8 @@ func Checkbox(checked *ui.Signal[bool], label string) ui.Element {
 					s.Background(tok.Surface),
 					s.BorderWidth(1),
 					s.BorderColor(tok.BorderStrong),
+					s.GroupHover(s.BorderColor(tok.Accent), s.Background(tok.ElementBg)),
+					s.Disabled(s.Background(tok.ElementDisabled), s.BorderColor(tok.BorderDisabled)),
 				)
 			}),
 		).Children(func() {
@@ -80,6 +85,7 @@ func Switch(on *ui.Signal[bool], label string) ui.Element {
 		s.Cursor(s.CursorPointer),
 		s.NoShrink(true),
 	).Style(
+		motion.TactilePress(),
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				s.Gap(float32(tok.Spacing8)),
@@ -96,21 +102,27 @@ func Switch(on *ui.Signal[bool], label string) ui.Element {
 		ui.Box().Style(
 			s.Width(36),
 			s.Height(20),
-			s.Padding(2),
 			s.Justify(s.Center),
 			s.NoShrink(true),
 			ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Colors: true}),
 			s.Dynamic(func() s.Attr {
 				tok := Tokens()
+				trackPad := float32(tok.Spacing4) * 0.5
 				if on.Get() {
 					return s.Of(
+						s.Padding(trackPad),
 						s.Radius(float32(tok.PillRadius)),
 						s.Background(tok.Accent),
+						s.Hover(s.Background(tok.AccentHover)),
+						s.Disabled(s.Background(tok.ElementDisabled)),
 					)
 				}
 				return s.Of(
+					s.Padding(trackPad),
 					s.Radius(float32(tok.PillRadius)),
 					s.Background(tok.BorderStrong),
+					s.Hover(s.Background(tok.TextMuted)),
+					s.Disabled(s.Background(tok.ElementDisabled)),
 				)
 			}),
 		).Children(func() {
@@ -182,6 +194,8 @@ func Slider(value *ui.Signal[float64], lo, hi float64, opts ...ui.SliderOptions)
 		if p.Disabled() {
 			fillCol = tok.TextDisabled
 			thumbBorder = tok.BorderDisabled
+		} else if p.Hovered() || p.Pressed() {
+			thumbBorder = tok.BorderFocused
 		}
 
 		const trackThick = float32(4)
@@ -203,6 +217,9 @@ func Slider(value *ui.Signal[float64], lo, hi float64, opts ...ui.SliderOptions)
 			p.Shadow(thumbR, thumbSize/2, 0, 1, 3, 0, tok.ShadowAmbient)
 			p.Fill(thumbR, tok.Surface, thumbSize/2)
 			p.Border(thumbR, thumbBorder, 1.5, thumbSize/2)
+			if sl.FocusVisible() {
+				p.FocusRing(thumbR, thumbSize/2)
+			}
 			return
 		}
 
@@ -221,6 +238,9 @@ func Slider(value *ui.Signal[float64], lo, hi float64, opts ...ui.SliderOptions)
 		p.Shadow(thumbR, thumbSize/2, 0, 1, 3, 0, tok.ShadowAmbient)
 		p.Fill(thumbR, tok.Surface, thumbSize/2)
 		p.Border(thumbR, thumbBorder, 1.5, thumbSize/2)
+		if sl.FocusVisible() {
+			p.FocusRing(thumbR, thumbSize/2)
+		}
 	})
 
 	ui.Effect(func() {

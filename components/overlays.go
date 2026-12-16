@@ -31,8 +31,7 @@ func Dialog(open *ui.Signal[bool], fn func(panel ui.Element)) {
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				return s.Of(
 					s.Background(tok.Surface),
-					s.BorderWidth(1),
-					s.BorderColor(tok.Border),
+					tokens.TopLitBorder(tok, 1),
 					s.Radius(float32(tok.DialogRadius)),
 					s.Padding(float32(tok.Spacing20)),
 					s.Gap(float32(tok.Spacing16)),
@@ -56,7 +55,13 @@ func DialogWith(open *ui.Signal[bool], opts DialogOptions, content func()) {
 		}
 		if opts.Title != "" {
 			panel.Label(opts.Title)
-			ui.Row().Style(s.Align(s.Center), s.Justify(s.SpaceBetween), s.Gap(float32(Tokens().Spacing12))).Children(func() {
+			ui.Row().Style(
+				s.Align(s.Center),
+				s.Justify(s.SpaceBetween),
+				themeStyle(func(tok tokens.Tokens) s.Attr {
+					return s.Gap(float32(tok.Spacing12))
+				}),
+			).Children(func() {
 				ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 					ui.Text(opts.Title).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
 						return s.Of(
@@ -110,8 +115,7 @@ func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(panel ui.Element)
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				return s.Of(
 					s.Background(tok.Surface),
-					s.BorderWidth(1),
-					s.BorderColor(tok.Border),
+					tokens.TopLitBorder(tok, 1),
 					s.Radius(float32(tok.PanelRadius)),
 					s.Padding(float32(tok.Spacing12)),
 					s.Gap(float32(tok.Spacing8)),
@@ -186,25 +190,31 @@ func Toasts() {
 			s.Direction(s.Horizontal),
 			s.Align(s.Center),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
-				borderCol := tok.Border
+				borderAttr := tokens.TopLitBorder(tok, 1)
+				shadowAttr := s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowColor})
 				switch t.Type {
 				case "error":
-					borderCol = tok.Danger
+					borderAttr = s.Of(s.BorderWidth(1), s.BorderColor(tok.Danger))
 				case "warning":
-					borderCol = tok.Warning
+					borderAttr = s.Of(s.BorderWidth(1), s.BorderColor(tok.Warning))
 				case "success":
-					borderCol = tok.Success
+					borderAttr = s.Of(s.BorderWidth(1), s.BorderColor(tok.Success))
+				}
+				if tok.Dark && t.Type != "" && t.Type != "info" {
+					shadowAttr = s.Shadow(
+						s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
+						s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowColor},
+					)
 				}
 				return s.Of(
 					s.Gap(float32(tok.Spacing12)),
 					s.Padding(float32(tok.Spacing12), float32(tok.Spacing16)),
 					s.Radius(float32(tok.PanelRadius)),
 					s.Background(tok.Surface),
-					s.BorderWidth(1),
-					s.BorderColor(borderCol),
+					borderAttr,
 					s.MinWidth(240),
 					s.MaxWidth(380),
-					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowColor}),
+					shadowAttr,
 				)
 			}),
 		)
@@ -251,29 +261,37 @@ func Toasts() {
 		})
 
 		if t.Action != "" {
-			t.ActionButton().Label(t.Action).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
-				return s.Of(
-					s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
-					s.Radius(float32(tok.ControlRadius)),
-					s.FontSize(float32(tok.TextMeta)),
-					s.FontWeight(s.Semibold),
-					s.TextColor(tok.Accent),
-					s.Cursor(s.CursorPointer),
-					s.Hover(s.Background(tok.GhostHover)),
-				)
-			})).Children(func() {
+			t.ActionButton().Label(t.Action).Style(
+				motion.TactilePress(),
+				themeStyle(func(tok tokens.Tokens) s.Attr {
+					return s.Of(
+						s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
+						s.Radius(float32(tok.ControlRadius)),
+						s.FontSize(float32(tok.TextMeta)),
+						s.FontWeight(s.Semibold),
+						s.TextColor(tok.Accent),
+						s.Cursor(s.CursorPointer),
+						s.Hover(s.Background(tok.GhostHover)),
+						s.Pressed(s.Background(tok.GhostActive)),
+					)
+				}),
+			).Children(func() {
 				ui.Text(t.Action)
 			})
 		}
 
-		t.CloseButton().Label("Dismiss").Style(themeStyle(func(tok tokens.Tokens) s.Attr {
-			return s.Of(
-				s.Padding(float32(tok.Spacing4)),
-				s.Radius(float32(tok.ControlRadius)),
-				s.Cursor(s.CursorPointer),
-				s.Hover(s.Background(tok.GhostHover)),
-			)
-		})).Children(func() {
+		t.CloseButton().Label("Dismiss").Style(
+			motion.TactilePress(),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Padding(float32(tok.Spacing4)),
+					s.Radius(float32(tok.ControlRadius)),
+					s.Cursor(s.CursorPointer),
+					s.Hover(s.Background(tok.GhostHover)),
+					s.Pressed(s.Background(tok.GhostActive)),
+				)
+			}),
+		).Children(func() {
 			IconBoxSized(lucide.X(), Tokens().IconSm, Tokens().TextMuted)
 		})
 	})

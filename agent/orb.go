@@ -57,7 +57,7 @@ func FloatingOrbButton(tok tokens.Tokens, opts OrbOptions, onClick func()) ui.El
 		Style(
 			s.Width(opts.Size),
 			s.Height(opts.Size),
-			s.Background(s.RGBA(0, 0, 0, 0)),
+			s.Background(s.Transparent),
 			s.BorderWidth(0),
 			s.Align(s.Center),
 			s.Justify(s.Center),
@@ -90,9 +90,9 @@ type ribbonSeg struct {
 }
 
 type monoTone struct {
-	frontRGB [3]uint8
-	backRGB  [3]uint8
-	specRGB  [3]uint8
+	frontCol s.Color
+	backCol  s.Color
+	specCol  s.Color
 	weight   float32
 }
 
@@ -174,17 +174,6 @@ func spherePoint(ri int, u, phase float64) (float64, float64, float64) {
 	return x2, y1, z2
 }
 
-func lerpU8(a, b uint8, t float32) uint8 {
-	v := float32(a) + (float32(b)-float32(a))*t
-	if v < 0 {
-		return 0
-	}
-	if v > 255 {
-		return 255
-	}
-	return uint8(v + 0.5)
-}
-
 func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions) {
 	dim := min(r.W, r.H)
 	if dim <= 2 {
@@ -251,10 +240,10 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 		shadowW := dim * (0.64 - 0.06*float32(m))
 		shadowH := dim * 0.11
 		shadowAlpha := float32(0.14)
-		shadowRGB := [3]uint8{15, 23, 42}
+		shadowBase := tok.Text
 		if isDark {
 			shadowAlpha = 0.44
-			shadowRGB = [3]uint8{0, 0, 0}
+			shadowBase = tok.MaskSolid
 		}
 		shadowRect := ui.Rect{
 			X: cx - shadowW/2,
@@ -267,9 +256,9 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 			Radius: shadowW * 0.5,
 			Oklab:  true,
 			Stops: []ui.GradientStop{
-				{Color: s.RGBA(shadowRGB[0], shadowRGB[1], shadowRGB[2], shadowAlpha), At: 0.0},
-				{Color: s.RGBA(shadowRGB[0], shadowRGB[1], shadowRGB[2], shadowAlpha*0.35), At: 0.55},
-				{Color: s.RGBA(shadowRGB[0], shadowRGB[1], shadowRGB[2], 0), At: 1.0},
+				{Color: shadowBase.Alpha(shadowAlpha), At: 0.0},
+				{Color: shadowBase.Alpha(shadowAlpha * 0.35), At: 0.55},
+				{Color: s.Transparent, At: 1.0},
 			},
 		}, shadowH/2)
 	}
@@ -280,16 +269,13 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 		ringPath := (&ui.Path{}).Circle(cx, cy+bobY, ringR)
 		ringAlphaTop := float32(0.13 + 0.14*m)
 		ringAlphaBot := float32(0.03 + 0.05*m)
-		var ringRGB [3]uint8
 		if isDark {
-			ringRGB = [3]uint8{255, 255, 255}
 			ringAlphaTop += 0.05
-		} else {
-			ringRGB = [3]uint8{24, 24, 27}
 		}
+		ringBase := tok.Text
 		p.StrokePathGradient(ringPath, max(float32(0.75), dim*0.013), ui.LinearGradient{
-			From:  s.RGBA(ringRGB[0], ringRGB[1], ringRGB[2], ringAlphaTop),
-			To:    s.RGBA(ringRGB[0], ringRGB[1], ringRGB[2], ringAlphaBot),
+			From:  ringBase.Alpha(ringAlphaTop),
+			To:    ringBase.Alpha(ringAlphaBot),
 			Angle: float32(135 + phase*25),
 			Oklab: true,
 		})
@@ -299,15 +285,15 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 	var tones [3]monoTone
 	if isDark {
 		tones = [3]monoTone{
-			{frontRGB: [3]uint8{250, 250, 250}, backRGB: [3]uint8{113, 113, 122}, specRGB: [3]uint8{255, 255, 255}, weight: 1.18},
-			{frontRGB: [3]uint8{212, 212, 216}, backRGB: [3]uint8{82, 82, 91}, specRGB: [3]uint8{255, 255, 255}, weight: 0.96},
-			{frontRGB: [3]uint8{161, 161, 170}, backRGB: [3]uint8{63, 63, 70}, specRGB: [3]uint8{244, 244, 245}, weight: 0.78},
+			{frontCol: tok.Text, backCol: tok.TextMuted, specCol: tok.Text, weight: 1.18},
+			{frontCol: tok.Text.Mix(tok.TextMuted, 0.28), backCol: tok.TextMuted.Mix(tok.Canvas, 0.35), specCol: tok.Text, weight: 0.96},
+			{frontCol: tok.TextMuted, backCol: tok.BorderStrong, specCol: tok.Text, weight: 0.78},
 		}
 	} else {
 		tones = [3]monoTone{
-			{frontRGB: [3]uint8{17, 17, 20}, backRGB: [3]uint8{113, 113, 122}, specRGB: [3]uint8{255, 255, 255}, weight: 1.18},
-			{frontRGB: [3]uint8{63, 63, 70}, backRGB: [3]uint8{148, 148, 158}, specRGB: [3]uint8{255, 255, 255}, weight: 0.96},
-			{frontRGB: [3]uint8{113, 113, 122}, backRGB: [3]uint8{180, 180, 190}, specRGB: [3]uint8{255, 255, 255}, weight: 0.78},
+			{frontCol: tok.Text, backCol: tok.TextMuted, specCol: tok.Surface, weight: 1.18},
+			{frontCol: tok.Text.Mix(tok.TextMuted, 0.35), backCol: tok.TextMuted.Mix(tok.Surface, 0.30), specCol: tok.Surface, weight: 0.96},
+			{frontCol: tok.TextMuted, backCol: tok.BorderStrong, specCol: tok.Surface, weight: 0.78},
 		}
 	}
 
@@ -373,15 +359,13 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 
 	drawSeg := func(seg ribbonSeg) {
 		tn := tones[seg.ribbonIdx]
-		rCol := lerpU8(tn.backRGB[0], tn.frontRGB[0], seg.zNorm)
-		gCol := lerpU8(tn.backRGB[1], tn.frontRGB[1], seg.zNorm)
-		bCol := lerpU8(tn.backRGB[2], tn.frontRGB[2], seg.zNorm)
 		alpha := float32(0.22) + seg.zNorm*0.74
+		col := tn.backCol.Mix(tn.frontCol, seg.zNorm).Alpha(alpha)
 		path := (&ui.Path{}).MoveTo(seg.x0, seg.y0).LineTo(seg.x1, seg.y1).Cap(ui.RoundCap)
-		p.StrokePath(path, seg.width, s.RGBA(rCol, gCol, bCol, alpha))
+		p.StrokePath(path, seg.width, col)
 		if dim >= 32 && seg.zNorm > 0.68 {
 			specAlpha := (seg.zNorm - 0.68) * 0.75
-			p.StrokePath(path, max(float32(0.6), seg.width*0.26), s.RGBA(tn.specRGB[0], tn.specRGB[1], tn.specRGB[2], specAlpha))
+			p.StrokePath(path, max(float32(0.6), seg.width*0.26), tn.specCol.Alpha(specAlpha))
 		}
 	}
 
@@ -394,7 +378,7 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 	sparkX := cx + rad*float32(-0.46*(1-m))
 	sparkY := cy + bobY + rad*float32(-0.42*(1-m))
 	sparkR := max(float32(2.6), dim*0.105*float32(1.0+0.18*m))
-	paintCompanionSpark(p, sparkX, sparkY, sparkR, isDark, float32(m))
+	paintCompanionSpark(p, tok, sparkX, sparkY, sparkR, isDark, float32(m))
 
 	// 6. Front hemisphere ribbons over the spark/nucleus for genuine 3D depth occlusion.
 	for _, seg := range frontSegs {
@@ -407,33 +391,28 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 		dx := cx + rad*0.72 - dotR
 		dy := cy + bobY - rad*0.72 - dotR
 		dotRect := ui.Rect{X: dx, Y: dy, W: dotR * 2, H: dotR * 2}
-		coreCol := s.Hex("#18181b")
-		if isDark {
-			coreCol = s.Hex("#fafafa")
-		}
-		p.Fill(dotRect, coreCol, dotR)
+		p.Fill(dotRect, tok.Accent, dotR)
 		p.Border(dotRect, tok.Canvas, 1.5, dotR)
 	}
 }
 
-func paintCompanionSpark(p *ui.Painter, sx, sy, sr float32, isDark bool, morph float32) {
+func paintCompanionSpark(p *ui.Painter, tok tokens.Tokens, sx, sy, sr float32, isDark bool, morph float32) {
 	glowR := sr * (1.75 + 0.55*morph)
 	glowRect := ui.Rect{X: sx - glowR, Y: sy - glowR, W: glowR * 2, H: glowR * 2}
-	glowRGB := [3]uint8{24, 24, 27}
 	glowAlpha := float32(0.14 + 0.14*morph)
-	sparkCol := s.RGBA(24, 24, 27, 0.94)
+	sparkBase := tok.Text
+	sparkCol := sparkBase.Alpha(0.94)
 	if isDark {
-		glowRGB = [3]uint8{255, 255, 255}
 		glowAlpha = 0.24 + 0.22*morph
-		sparkCol = s.RGBA(255, 255, 255, 0.96)
+		sparkCol = sparkBase.Alpha(0.96)
 	}
 	p.FillRadialGradient(glowRect, ui.RadialGradient{
 		Center: ui.Point{X: 0.5, Y: 0.5},
 		Radius: glowR,
 		Oklab:  true,
 		Stops: []ui.GradientStop{
-			{Color: s.RGBA(glowRGB[0], glowRGB[1], glowRGB[2], glowAlpha), At: 0.0},
-			{Color: s.RGBA(glowRGB[0], glowRGB[1], glowRGB[2], 0), At: 1.0},
+			{Color: sparkBase.Alpha(glowAlpha), At: 0.0},
+			{Color: s.Transparent, At: 1.0},
 		},
 	}, glowR)
 

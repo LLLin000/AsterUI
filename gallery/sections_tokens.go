@@ -56,7 +56,7 @@ func renderTokensSection(tok tokens.Tokens, mobile bool) {
 					ui.Box().Style(
 						s.Width(s.Fill),
 						s.Height(24),
-						s.Radius(tok.InnerControlRadius(2)),
+						s.Radius(tok.InnerControlRadius(tok.Spacing8)),
 						s.Background(sw.col),
 						s.BorderWidth(1),
 						s.BorderColor(tok.BorderSubtle),
@@ -119,7 +119,7 @@ func renderTokensSection(tok tokens.Tokens, mobile bool) {
 						ui.Box().Style(
 							s.Width(barW),
 							s.Height(10),
-							s.Radius(2),
+							s.Radius(tok.InnerControlRadius(tok.Spacing4)),
 							s.Background(tok.Accent),
 						)
 						ui.Spacer()

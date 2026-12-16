@@ -630,3 +630,44 @@ func TestPreviewCardAndCommandPaletteAndChartTheme(t *testing.T) {
 		t.Fatal("nil image after dark mode switch")
 	}
 }
+
+func TestBadgeOpticalCenterAndTabsSegmentedDarkMode(t *testing.T) {
+	seg := ui.NewSignal(0)
+	tt := ui.NewTesterWith(func() {
+		tokens.Apply(ui.Current())
+		ui.Column().Style(s.Padding(16), s.Gap(12), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			// Row deliberately omits s.Align(s.Center) to prove Badge.AlignSelf(s.Center) works.
+			ui.Row().Label("bar").Style(s.Height(48), s.Gap(8), s.Width(320)).Children(func() {
+				Badge("CenteredBadge", BadgeAccent)
+			})
+			Tabs(seg, []string{"Design", "Run", "Results"}, TabsSegmented)
+		})
+	}, 400, 200, ui.TesterOptions{Dark: true})
+
+	assertNoUntracked(t, tt)
+
+	bar, ok := tt.Find("bar")
+	if !ok {
+		t.Fatal("missing bar row")
+	}
+	badge, ok := tt.Find("CenteredBadge")
+	if !ok {
+		t.Fatal("missing CenteredBadge")
+	}
+	barMid := bar.Y + bar.H/2
+	badgeMid := badge.Y + badge.H/2
+	if badge.Y <= bar.Y || badgeMid < barMid-2 || badgeMid > barMid+2 {
+		t.Fatalf("Badge not optically centered in horizontal bar: bar=%+v badge=%+v", bar, badge)
+	}
+
+	if err := tt.Click("Run"); err != nil {
+		t.Fatalf("click TabsSegmented Run: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if seg.Peek() != 1 {
+		t.Fatalf("seg = %d, want 1", seg.Peek())
+	}
+	if tt.Image() == nil {
+		t.Fatal("nil image in dark mode")
+	}
+}

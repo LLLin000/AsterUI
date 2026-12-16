@@ -34,7 +34,8 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 			s.BorderWidth(1),
 			s.BorderColor(tok.Accent),
 			s.Hover(s.Background(tok.AccentHover), s.BorderColor(tok.AccentHover)),
-			s.Pressed(s.Background(tok.AccentHover)),
+			s.Pressed(s.Background(tok.AccentHover), s.BorderColor(tok.AccentHover)),
+			s.FocusVisible(s.BorderColor(tok.BorderFocused)),
 			s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
 		)
 	case ButtonOutline:
@@ -44,7 +45,8 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 			s.BorderWidth(1),
 			s.BorderColor(tok.BorderStrong),
 			s.Hover(s.Background(tok.GhostHover), s.BorderColor(tok.TextMuted)),
-			s.Pressed(s.Background(tok.GhostActive)),
+			s.Pressed(s.Background(tok.GhostActive), s.BorderColor(tok.TextMuted)),
+			s.FocusVisible(s.BorderColor(tok.BorderFocused)),
 			s.Disabled(s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
 		)
 	case ButtonGhost:
@@ -53,13 +55,11 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 			s.TextColor(tok.TextMuted),
 			s.Hover(s.Background(tok.GhostHover), s.TextColor(tok.Text)),
 			s.Pressed(s.Background(tok.GhostActive), s.TextColor(tok.Text)),
+			s.FocusVisible(s.Background(tok.GhostHover), s.TextColor(tok.Text)),
 			s.Disabled(s.TextColor(tok.TextDisabled)),
 		)
 	case ButtonDanger:
-		fg := s.Hex("#ffffff")
-		if tok.Dark {
-			fg = tok.Canvas
-		}
+		fg := tok.AccentText
 		hoverBg := tok.Danger.Mix(tok.Text, 0.12)
 		return s.Of(
 			s.Background(tok.Danger),
@@ -67,17 +67,24 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 			s.BorderWidth(1),
 			s.BorderColor(tok.Danger),
 			s.Hover(s.Background(hoverBg), s.BorderColor(hoverBg)),
-			s.Pressed(s.Background(hoverBg)),
+			s.Pressed(s.Background(hoverBg), s.BorderColor(hoverBg)),
+			s.FocusVisible(s.BorderColor(tok.BorderFocused)),
 			s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
 		)
 	default: // ButtonSecondary
+		rim := s.Of()
+		if tok.Dark {
+			rim = s.Shadow(s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true})
+		}
 		return s.Of(
 			s.Background(tok.ElementBg),
 			s.TextColor(tok.Text),
 			s.BorderWidth(1),
 			s.BorderColor(tok.Border),
+			rim,
 			s.Hover(s.Background(tok.ElementHover), s.BorderColor(tok.BorderStrong)),
-			s.Pressed(s.Background(tok.ElementActive)),
+			s.Pressed(s.Background(tok.ElementActive), s.BorderColor(tok.BorderStrong)),
+			s.FocusVisible(s.BorderColor(tok.BorderFocused)),
 			s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
 		)
 	}
@@ -158,12 +165,14 @@ const (
 	BadgeDanger
 )
 
-// Badge builds a compact pill badge with semantic token colors.
+// Badge builds a compact pill badge with semantic token colors and optical
+// vertical centering in horizontal bars.
 func Badge[V ui.StringValue](text V, variant ...BadgeVariant) ui.Element {
 	v := firstOr(variant, BadgeNeutral)
 	el := ui.Box().BaseStyle(
 		s.Direction(s.Horizontal),
 		s.Align(s.Center),
+		s.AlignSelf(s.Center),
 		s.Justify(s.Center),
 		s.NoShrink(true),
 		s.NoWrap(true),
@@ -181,7 +190,8 @@ func Badge[V ui.StringValue](text V, variant ...BadgeVariant) ui.Element {
 				bg, fg, border = tok.Danger.Alpha(0.12), tok.Danger, tok.Danger.Alpha(0.28)
 			}
 			return s.Of(
-				s.Padding(float32(tok.Spacing4)/2, float32(tok.Spacing8)),
+				s.MinHeight(float32(tok.Spacing24)),
+				s.Padding(0, float32(tok.Spacing8)),
 				s.Radius(float32(tok.PillRadius)),
 				s.Background(bg),
 				s.TextColor(fg),

@@ -12,8 +12,7 @@ import (
 func CommandPaletteStyle(tok tokens.Tokens) s.Attr {
 	return s.Of(
 		s.Background(tok.Surface),
-		s.BorderWidth(1),
-		s.BorderColor(tok.Border),
+		tokens.TopLitBorder(tok, 1),
 		s.Radius(float32(tok.DialogRadius)),
 		s.Padding(float32(tok.Spacing8)),
 		s.Gap(float32(tok.Spacing8)),

@@ -99,7 +99,7 @@ func Trajectory(
 				ui.Box().Style(
 					s.Width(2),
 					s.Background(tok.BorderSubtle),
-					s.Radius(1),
+					s.Radius(float32(tok.PillRadius)),
 				)
 				ui.Column().Style(
 					s.Grow(1),
@@ -122,9 +122,10 @@ func Trajectory(
 }
 
 func renderTimelineRow(tok tokens.Tokens, act ActivityItem, showOutput bool) {
+	rowPadY := float32(tok.Spacing4) * 0.5
 	ui.Column().Style(
 		s.Width(s.Fill),
-		s.Padding(2, 0),
+		s.Padding(rowPadY, 0),
 		s.Gap(2),
 	).Children(func() {
 		ui.Row().Style(

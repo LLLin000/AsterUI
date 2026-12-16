@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/LLLin000/AsterUI/tokens"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -623,7 +624,7 @@ func applyEdgeFade(el ui.Element, angle, feather float32, startFade, endFade boo
 	if !startFade && !endFade {
 		return el.Mask()
 	}
-	solid := s.RGB(0, 0, 0)
+	solid := tokens.LightTokens().MaskSolid
 	stops := make([]ui.GradientStop, 0, 4)
 	if startFade {
 		stops = append(stops,

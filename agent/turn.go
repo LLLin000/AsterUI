@@ -32,8 +32,8 @@ func UserBubble(tok tokens.Tokens, text *ui.Signal[string]) ui.Element {
 		s.Justify(s.End),
 	).Children(func() {
 		ui.Box().Style(
-			s.Padding(float32(tok.Spacing8)+2, float32(tok.Spacing16)),
-			s.Radius(18),
+			s.Padding(float32(tok.Spacing8), float32(tok.Spacing16)),
+			s.Radius(float32(tok.DialogRadius)),
 			s.Background(bg),
 			s.MaxWidth(520),
 		).Children(func() {
@@ -63,7 +63,8 @@ func AssistantTurn(tok tokens.Tokens, turn *TurnModel, opts TurnOptions) ui.Elem
 		s.Align(s.Start),
 		s.Gap(float32(tok.Spacing12)),
 	).Children(func() {
-		ui.Box().Style(s.Padding(2, 0, 0, 0), s.NoShrink(true)).Children(func() {
+		orbPadTop := float32(tok.Spacing4) * 0.5
+		ui.Box().Style(s.Padding(orbPadTop, 0, 0, 0), s.NoShrink(true)).Children(func() {
 			AsterOrb(tok, OrbOptions{
 				Size:   24,
 				State:  turn.OrbState(),

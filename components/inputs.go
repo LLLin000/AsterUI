@@ -26,10 +26,14 @@ func inputFieldStyle(tok tokens.Tokens) s.Attr {
 		s.FontSize(float32(tok.TextData)),
 		s.Background(tok.Surface),
 		s.TextColor(tok.Text),
+		s.PlaceholderColor(tok.TextPlaceholder),
 		s.BorderWidth(1),
 		s.BorderColor(tok.Border),
+		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.InsetShadow, Inset: true}),
 		s.Hover(s.BorderColor(tok.BorderStrong)),
+		s.Pressed(s.BorderColor(tok.BorderStrong)),
 		s.Focused(s.BorderColor(tok.BorderFocused)),
+		s.FocusVisible(s.BorderColor(tok.BorderFocused)),
 		s.Invalid(s.BorderColor(tok.Danger)),
 		s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
 	)
@@ -119,7 +123,7 @@ func NumberInput(value *ui.Signal[float64], lo, hi, step float64) ui.Element {
 
 	row.Children(func() {
 		in := TextBox(text).Step(step)
-		in.Style(s.Width(80), s.MinWidth(0))
+		in.Style(s.Width(80), s.MinWidth(0), s.FontFeatures("tnum"))
 		in.OnFocus(func(focused bool) {
 			if !focused {
 				text.Set(format(clampStep(value.Peek(), lo, hi, step)))
@@ -179,11 +183,14 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 		s.Cursor(s.CursorPointer),
 		s.NoShrink(true),
 	).Style(
+		motion.TactilePress(),
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				inputFieldStyle(tok),
 				s.MinWidth(140),
 				s.Gap(float32(tok.Spacing8)),
+				s.Pressed(s.Background(tok.ElementHover), s.BorderColor(tok.BorderFocused)),
+				s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled), s.Cursor(s.CursorDefault)),
 			)
 		}),
 	)
@@ -216,9 +223,8 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				return s.Of(
 					s.Background(tok.Surface),
-					s.BorderWidth(1),
-					s.BorderColor(tok.Border),
-					s.Radius(float32(tok.ControlRadius)),
+					tokens.TopLitBorder(tok, 1),
+					s.Radius(float32(tok.PanelRadius)),
 					s.Padding(float32(tok.Spacing4)),
 					s.Gap(2),
 					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowAmbient}),
@@ -235,11 +241,12 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 				themeStyle(func(tok tokens.Tokens) s.Attr {
 					return s.Of(
 						s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
-						s.Radius(tok.InnerControlRadius(2)),
+						s.Radius(tok.InnerPanelRadius(tok.Spacing4)),
 						s.FontSize(float32(tok.TextData)),
 						s.TextColor(tok.Text),
 						s.Gap(float32(tok.Spacing8)),
 						s.Hover(s.Background(tok.ElementHover)),
+						s.Pressed(s.Background(tok.ElementActive)),
 						s.Focused(s.Background(tok.ElementHover)),
 						s.Checked(s.Background(tok.SelectedRow), s.FontWeight(s.Medium)),
 						s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
@@ -253,10 +260,12 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 				ui.Text(o.Label).Style(s.SingleLine(true))
 				ui.Show(func() bool { return selected.Get() == o.Value }, func() {
 					ui.Icon(lucide.Check()).Style(
-						s.Width(14),
-						s.Height(14),
 						themeStyle(func(tok tokens.Tokens) s.Attr {
-							return s.TextColor(tok.Accent)
+							return s.Of(
+								s.Width(float32(tok.IconSm)),
+								s.Height(float32(tok.IconSm)),
+								s.TextColor(tok.Accent),
+							)
 						}),
 					)
 				})

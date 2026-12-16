@@ -40,12 +40,11 @@ func ApprovalCard(tok tokens.Tokens, spec ApprovalSpec, onApprove func(), onDecl
 		s.Width(s.Fill),
 		s.NoShrink(true),
 		s.Background(tok.Elevated),
-		s.BorderWidth(1),
-		s.BorderColor(tok.BorderSubtle),
+		tokens.TopLitBorder(tok, 1),
 		s.Radius(float32(tok.DialogRadius)),
 		s.Padding(float32(tok.Spacing12)),
 		s.Gap(float32(tok.Spacing8)),
-		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(15, 23, 42, 0.06)}),
+		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: tok.ShadowAmbient}),
 	).Children(func() {
 		ui.Row().Style(
 			s.Width(s.Fill),
@@ -121,11 +120,14 @@ func renderSemanticDiff(tok tokens.Tokens, diff string) {
 			case strings.HasPrefix(ln, "@@"):
 				fg = tok.Accent
 			}
+			half := tok.Spacing4 / 2
+			diffPadY := float32(tok.Spacing4) * 0.25
+			diffRad := tok.InnerControlRadius(half)
 			ui.Box().Style(
 				s.Width(s.Fill),
 				s.Background(bg),
-				s.Radius(4),
-				s.Padding(1, float32(tok.Spacing8)),
+				s.Radius(diffRad),
+				s.Padding(diffPadY, float32(tok.Spacing8)),
 			).Children(func() {
 				ui.Text(ln).Selectable().Style(
 					s.FontSize(float32(tok.TextMeta)),
