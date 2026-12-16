@@ -133,7 +133,7 @@ func TestStrict4pxGridAndDensity(t *testing.T) {
 		def.Spacing20 != 20 || def.Spacing24 != 24 || def.Spacing32 != 32 || def.Spacing48 != 48 {
 		t.Fatalf("unexpected default spacings: %+v", def)
 	}
-	if def.ControlRadius != 6 || def.PanelRadius != 12 || def.DialogRadius != 14 || def.PillRadius != 999 {
+	if def.ControlRadius != 8 || def.PanelRadius != 14 || def.DialogRadius != 18 || def.PillRadius != 999 {
 		t.Fatalf("unexpected radii: control=%d panel=%d dialog=%d pill=%d",
 			def.ControlRadius, def.PanelRadius, def.DialogRadius, def.PillRadius)
 	}
@@ -158,8 +158,82 @@ func TestConcentricRadius(t *testing.T) {
 		t.Fatalf("min concentric radius: got %g, want 2", got)
 	}
 	tok := LightTokens()
-	if tok.InnerControlRadius(2) != 4 || tok.InnerPanelRadius(4) != 8 || tok.InnerDialogRadius(4) != 10 {
+	if tok.InnerControlRadius(2) != 6 || tok.InnerPanelRadius(4) != 10 || tok.InnerDialogRadius(4) != 14 {
 		t.Fatal("unexpected Inner*Radius helpers")
+	}
+}
+
+func TestPresetPaperV2Palette(t *testing.T) {
+	defer resetDefaults()
+
+	light := TokensForConfig(PresetPaper, DensityDefault, false, true, 1.0)
+	lightChecks := []struct {
+		name string
+		got  s.Color
+		want s.Color
+	}{
+		{"RailBackground", light.RailBackground, s.Hex("#F2F4F7")},
+		{"SidebarBackground", light.SidebarBackground, s.Hex("#F5F7FA")},
+		{"Canvas", light.Canvas, s.Hex("#F9FAFC")},
+		{"Surface", light.Surface, s.Hex("#FFFFFF")},
+		{"Elevated", light.Elevated, s.Hex("#F1F4F8")},
+		{"RecessedWell", light.RecessedWell, s.Hex("#EAEFF5")},
+		{"SelectedRow", light.SelectedRow, s.Hex("#E5EBF3")},
+		{"Text", light.Text, s.Hex("#11141B")},
+		{"TextMuted", light.TextMuted, s.Hex("#636B7A")},
+		{"Accent", light.Accent, s.Hex("#141821")},
+		{"AccentHover", light.AccentHover, s.Hex("#252B3B")},
+		{"AccentText", light.AccentText, s.Hex("#FFFFFF")},
+		{"Border", light.Border, s.RGBA(15, 23, 42, 0.075)},
+		{"BorderSubtle", light.BorderSubtle, s.RGBA(15, 23, 42, 0.05)},
+		{"BorderStrong", light.BorderStrong, s.RGBA(15, 23, 42, 0.14)},
+		{"HairlineDivider", light.HairlineDivider, s.RGBA(15, 23, 42, 0.055)},
+		{"ShadowAmbient", light.ShadowAmbient, s.RGBA(15, 23, 42, 0.05)},
+		{"ShadowColor", light.ShadowColor, s.RGBA(15, 23, 42, 0.12)},
+		{"Success", light.Success, s.Hex("#0F8A5F")},
+		{"Warning", light.Warning, s.Hex("#B45309")},
+		{"Danger", light.Danger, s.Hex("#DC2626")},
+		{"InfoText", light.InfoText, s.Hex("#2563EB")},
+		{"InfoBg", light.InfoBg, s.RGBA(37, 99, 235, 0.09)},
+	}
+	for _, c := range lightChecks {
+		if c.got != c.want {
+			t.Errorf("PresetPaper light %s = %+v, want %+v", c.name, c.got, c.want)
+		}
+	}
+
+	dark := TokensForConfig(PresetPaper, DensityDefault, true, true, 1.0)
+	darkChecks := []struct {
+		name string
+		got  s.Color
+		want s.Color
+	}{
+		{"RailBackground", dark.RailBackground, s.Hex("#0A0C11")},
+		{"SidebarBackground", dark.SidebarBackground, s.Hex("#0E1117")},
+		{"Canvas", dark.Canvas, s.Hex("#11151D")},
+		{"Surface", dark.Surface, s.Hex("#171C27")},
+		{"Elevated", dark.Elevated, s.Hex("#1F2634")},
+		{"RecessedWell", dark.RecessedWell, s.Hex("#0C0F15")},
+		{"SelectedRow", dark.SelectedRow, s.Hex("#263042")},
+		{"Text", dark.Text, s.Hex("#F1F4F9")},
+		{"TextMuted", dark.TextMuted, s.Hex("#8B95A8")},
+		{"Accent", dark.Accent, s.Hex("#F1F4F9")},
+		{"AccentHover", dark.AccentHover, s.Hex("#FFFFFF")},
+		{"AccentText", dark.AccentText, s.Hex("#10131A")},
+		{"Border", dark.Border, s.RGBA(255, 255, 255, 0.075)},
+		{"BorderSubtle", dark.BorderSubtle, s.RGBA(255, 255, 255, 0.045)},
+		{"BorderStrong", dark.BorderStrong, s.RGBA(255, 255, 255, 0.14)},
+		{"HairlineDivider", dark.HairlineDivider, s.RGBA(255, 255, 255, 0.055)},
+		{"SpecularRimTop", dark.SpecularRimTop, s.RGBA(255, 255, 255, 0.10)},
+		{"ShadowAmbient", dark.ShadowAmbient, s.RGBA(0, 0, 0, 0.34)},
+		{"ShadowColor", dark.ShadowColor, s.RGBA(0, 0, 0, 0.52)},
+		{"InfoText", dark.InfoText, s.Hex("#60A5FA")},
+		{"InfoBg", dark.InfoBg, s.RGBA(96, 165, 250, 0.13)},
+	}
+	for _, c := range darkChecks {
+		if c.got != c.want {
+			t.Errorf("PresetPaper dark %s = %+v, want %+v", c.name, c.got, c.want)
+		}
 	}
 }
 

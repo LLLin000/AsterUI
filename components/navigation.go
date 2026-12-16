@@ -44,11 +44,10 @@ func buildSegmentedTabs(selected *ui.Signal[int], labels []string) ui.Element {
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				tokens.RecessedWellStyle(tok),
-				s.BorderWidth(1),
-				s.BorderColor(tok.BorderSubtle),
+				s.BorderWidth(0),
 				s.Padding(float32(tok.Spacing4)),
 				s.Gap(float32(tok.Spacing4)),
-				s.Radius(float32(tok.ControlRadius)),
+				s.Radius(float32(tok.PanelRadius)),
 			)
 		}),
 	)
@@ -65,28 +64,28 @@ func buildSegmentedTabs(selected *ui.Signal[int], labels []string) ui.Element {
 				ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Colors: true}),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
 					pad := tok.Spacing4
-					innerRadius := tokens.ConcentricRadius(float32(tok.ControlRadius), float32(pad))
-					checkedShadow := s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient})
+					innerRadius := tok.InnerPanelRadius(pad)
+					checkedShadow := s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient})
 					if tok.Dark {
 						checkedShadow = s.Shadow(
 							s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
-							s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient},
+							s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient},
 						)
 					}
 					return s.Of(
 						s.Padding(float32(pad), float32(tok.Spacing12)),
 						s.Radius(innerRadius),
-						s.BorderWidth(1),
-						s.BorderColor(s.Transparent),
+						s.BorderWidth(0),
 						s.FontSize(float32(tok.TextData)),
+						s.FontWeight(s.Medium),
 						s.TextColor(tok.TextMuted),
 						s.Hover(s.Background(tok.GhostHover), s.TextColor(tok.Text)),
 						s.Pressed(s.Background(tok.GhostActive), s.TextColor(tok.Text)),
-						s.FocusVisible(s.BorderColor(tok.BorderFocused)),
+						s.FocusVisible(s.BorderWidth(1), s.BorderColor(tok.BorderFocused)),
 						s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
 						s.Checked(
 							s.Background(tok.Surface),
-							s.BorderColor(tok.BorderSubtle),
+							s.BorderWidth(0),
 							s.TextColor(tok.Text),
 							s.FontWeight(s.Semibold),
 							checkedShadow,

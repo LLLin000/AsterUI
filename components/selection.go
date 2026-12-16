@@ -20,7 +20,8 @@ func Checkbox(checked *ui.Signal[bool], label string) ui.Element {
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				s.Gap(float32(tok.Spacing8)),
-				s.FontSize(float32(tok.TextBody)),
+				s.FontSize(float32(tok.TextData)),
+				s.FontWeight(s.Medium),
 				s.TextColor(tok.Text),
 				s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
 			)
@@ -89,7 +90,8 @@ func Switch(on *ui.Signal[bool], label string) ui.Element {
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				s.Gap(float32(tok.Spacing8)),
-				s.FontSize(float32(tok.TextBody)),
+				s.FontSize(float32(tok.TextData)),
+				s.FontWeight(s.Medium),
 				s.TextColor(tok.Text),
 				s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
 			)

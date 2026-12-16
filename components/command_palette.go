@@ -8,15 +8,21 @@ import (
 )
 
 // CommandPaletteStyle returns the 90/10 monochrome paper surface style for a
-// command palette dialog container.
+// command palette dialog container (LevelModal).
 func CommandPaletteStyle(tok tokens.Tokens) s.Attr {
+	borderAttr := s.Of(s.BorderWidth(1), s.BorderColor(tok.BorderStrong))
+	shadow := s.Shadow(s.BoxShadow{Y: 16, Blur: 44, Color: tok.ShadowColor})
+	if tok.Dark {
+		borderAttr = tokens.TopLitBorder(tok, 1)
+		shadow = s.Shadow(s.BoxShadow{Y: 18, Blur: 48, Color: tok.ShadowColor})
+	}
 	return s.Of(
 		s.Background(tok.Surface),
-		tokens.TopLitBorder(tok, 1),
+		borderAttr,
 		s.Radius(float32(tok.DialogRadius)),
 		s.Padding(float32(tok.Spacing8)),
 		s.Gap(float32(tok.Spacing8)),
-		s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowColor}),
+		shadow,
 	)
 }
 

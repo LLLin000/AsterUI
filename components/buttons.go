@@ -29,10 +29,12 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 	switch v {
 	case ButtonPrimary:
 		return s.Of(
+			s.Padding(float32(tok.Spacing4), float32(tok.Spacing16)),
 			s.Background(tok.Accent),
 			s.TextColor(tok.AccentText),
 			s.BorderWidth(1),
 			s.BorderColor(tok.Accent),
+			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
 			s.Hover(s.Background(tok.AccentHover), s.BorderColor(tok.AccentHover)),
 			s.Pressed(s.Background(tok.AccentHover), s.BorderColor(tok.AccentHover)),
 			s.FocusVisible(s.BorderColor(tok.BorderFocused)),
@@ -53,6 +55,7 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 		return s.Of(
 			s.Background(s.Transparent),
 			s.TextColor(tok.TextMuted),
+			s.BorderWidth(0),
 			s.Hover(s.Background(tok.GhostHover), s.TextColor(tok.Text)),
 			s.Pressed(s.Background(tok.GhostActive), s.TextColor(tok.Text)),
 			s.FocusVisible(s.Background(tok.GhostHover), s.TextColor(tok.Text)),
@@ -72,16 +75,21 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 			s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
 		)
 	default: // ButtonSecondary
-		rim := s.Of()
+		bg := tok.Surface
+		shadow := s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient})
 		if tok.Dark {
-			rim = s.Shadow(s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true})
+			bg = tok.Elevated
+			shadow = s.Shadow(
+				s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
+				s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient},
+			)
 		}
 		return s.Of(
-			s.Background(tok.ElementBg),
+			s.Background(bg),
 			s.TextColor(tok.Text),
 			s.BorderWidth(1),
 			s.BorderColor(tok.Border),
-			rim,
+			shadow,
 			s.Hover(s.Background(tok.ElementHover), s.BorderColor(tok.BorderStrong)),
 			s.Pressed(s.Background(tok.ElementActive), s.BorderColor(tok.BorderStrong)),
 			s.FocusVisible(s.BorderColor(tok.BorderFocused)),
@@ -140,11 +148,11 @@ func IconButton(icon *ui.SVG, label string, variant ...ButtonVariant) ui.Element
 			sz := float32(tok.ButtonHeight)
 			return s.Of(
 				buttonBaseMetrics(tok),
-				s.Padding(0),
 				s.Width(sz),
 				s.Height(sz),
 				s.MinHeight(sz),
 				buttonVariantStyle(tok, v),
+				s.Padding(0),
 			)
 		}),
 	)
@@ -178,16 +186,16 @@ func Badge[V ui.StringValue](text V, variant ...BadgeVariant) ui.Element {
 		s.NoWrap(true),
 	).Style(
 		themeStyle(func(tok tokens.Tokens) s.Attr {
-			bg, fg, border := tok.Elevated, tok.TextMuted, tok.BorderSubtle
+			bg, fg := tok.Elevated, tok.TextMuted
 			switch v {
 			case BadgeAccent:
-				bg, fg, border = tok.AccentSoftBg, tok.Accent, tok.Border
+				bg, fg = tok.AccentSoftBg, tok.Accent
 			case BadgeSuccess:
-				bg, fg, border = tok.Success.Alpha(0.12), tok.Success, tok.Success.Alpha(0.28)
+				bg, fg = tok.Success.Alpha(0.11), tok.Success
 			case BadgeWarning:
-				bg, fg, border = tok.Warning.Alpha(0.14), tok.Warning, tok.Warning.Alpha(0.32)
+				bg, fg = tok.Warning.Alpha(0.13), tok.Warning
 			case BadgeDanger:
-				bg, fg, border = tok.Danger.Alpha(0.12), tok.Danger, tok.Danger.Alpha(0.28)
+				bg, fg = tok.Danger.Alpha(0.11), tok.Danger
 			}
 			return s.Of(
 				s.MinHeight(float32(tok.Spacing24)),
@@ -195,8 +203,7 @@ func Badge[V ui.StringValue](text V, variant ...BadgeVariant) ui.Element {
 				s.Radius(float32(tok.PillRadius)),
 				s.Background(bg),
 				s.TextColor(fg),
-				s.BorderWidth(1),
-				s.BorderColor(border),
+				s.BorderWidth(0),
 				s.FontSize(float32(tok.TextMeta)),
 				s.FontWeight(s.Medium),
 			)

@@ -43,6 +43,7 @@ func RecessedWellStyle(tok Tokens) s.Attr {
 	if tok.Dark {
 		return s.Of(
 			s.Background(tok.RecessedWell),
+			s.BorderWidth(0),
 			s.Shadow(
 				s.BoxShadow{Y: 1, Blur: 2, Color: tok.InsetShadow, Inset: true},
 				s.BoxShadow{Y: -1, Color: tok.SpecularRimBottom, Inset: true},
@@ -51,6 +52,7 @@ func RecessedWellStyle(tok Tokens) s.Attr {
 	}
 	return s.Of(
 		s.Background(tok.RecessedWell),
+		s.BorderWidth(0),
 		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.InsetShadow, Inset: true}),
 	)
 }

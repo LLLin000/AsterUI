@@ -24,16 +24,24 @@ func inputFieldStyle(tok tokens.Tokens) s.Attr {
 		s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
 		s.Radius(float32(tok.ControlRadius)),
 		s.FontSize(float32(tok.TextData)),
-		s.Background(tok.Surface),
+		s.Background(tok.RecessedWell),
 		s.TextColor(tok.Text),
 		s.PlaceholderColor(tok.TextPlaceholder),
 		s.BorderWidth(1),
-		s.BorderColor(tok.Border),
+		s.BorderColor(s.Transparent),
 		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.InsetShadow, Inset: true}),
-		s.Hover(s.BorderColor(tok.BorderStrong)),
-		s.Pressed(s.BorderColor(tok.BorderStrong)),
-		s.Focused(s.BorderColor(tok.BorderFocused)),
-		s.FocusVisible(s.BorderColor(tok.BorderFocused)),
+		s.Hover(s.BorderColor(tok.BorderSubtle)),
+		s.Pressed(s.Background(tok.Surface), s.BorderColor(tok.BorderStrong)),
+		s.Focused(
+			s.Background(tok.Surface),
+			s.BorderColor(tok.BorderFocused),
+			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
+		),
+		s.FocusVisible(
+			s.Background(tok.Surface),
+			s.BorderColor(tok.BorderFocused),
+			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
+		),
 		s.Invalid(s.BorderColor(tok.Danger)),
 		s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
 	)
@@ -189,7 +197,7 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 				inputFieldStyle(tok),
 				s.MinWidth(140),
 				s.Gap(float32(tok.Spacing8)),
-				s.Pressed(s.Background(tok.ElementHover), s.BorderColor(tok.BorderFocused)),
+				s.Pressed(s.Background(tok.Surface), s.BorderColor(tok.BorderFocused)),
 				s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled), s.Cursor(s.CursorDefault)),
 			)
 		}),
@@ -221,13 +229,20 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 		panel.Style(
 			motion.AnchoredPopoverTransition(),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
+				shadow := s.Shadow(
+					s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
+					s.BoxShadow{Y: 8, Blur: 26, Color: tok.ShadowAmbient},
+				)
+				if tok.Dark {
+					shadow = s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Color: tok.ShadowColor})
+				}
 				return s.Of(
 					s.Background(tok.Surface),
 					tokens.TopLitBorder(tok, 1),
 					s.Radius(float32(tok.PanelRadius)),
 					s.Padding(float32(tok.Spacing4)),
 					s.Gap(2),
-					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowAmbient}),
+					shadow,
 				)
 			}),
 		)

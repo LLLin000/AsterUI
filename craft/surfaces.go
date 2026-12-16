@@ -33,49 +33,81 @@ func TopLitBorder(tok tokens.Tokens, width float32) s.Attr {
 }
 
 // ElevationStyle returns the composed surface style attribute for level,
-// including dark-mode top-lit specular borders on LevelCard and above.
+// including dark-mode top-lit specular borders on LevelSurface and above.
 func ElevationStyle(tok tokens.Tokens, level Elevation) s.Attr {
 	var attrs []s.Attr
 	switch level {
 	case LevelCanvas:
 		attrs = append(attrs, s.Background(tok.Canvas))
 	case LevelSurface:
-		attrs = append(attrs, s.Background(tok.Surface))
+		attrs = append(attrs,
+			s.Background(tok.Surface),
+			s.Radius(float32(tok.PanelRadius)),
+			s.BorderWidth(1),
+			s.BorderColor(tok.BorderSubtle),
+		)
+		if tok.Dark {
+			attrs = append(attrs, TopLitBorder(tok, 1))
+		} else {
+			attrs = append(attrs, s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}))
+		}
 	case LevelCard:
 		attrs = append(attrs,
 			s.Background(tok.Surface),
 			s.Radius(float32(tok.PanelRadius)),
 			s.BorderWidth(1),
 			s.BorderColor(tok.BorderSubtle),
-			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
 		)
+		if tok.Dark {
+			attrs = append(attrs,
+				TopLitBorder(tok, 1),
+				s.Shadow(s.BoxShadow{Y: 2, Blur: 10, Color: tok.ShadowAmbient}),
+			)
+		} else {
+			attrs = append(attrs, s.Shadow(s.BoxShadow{Y: 2, Blur: 8, Color: tok.ShadowAmbient}))
+		}
 	case LevelFloating:
 		attrs = append(attrs,
 			s.Background(tok.Surface),
-			s.Radius(float32(tok.PanelRadius)),
+			s.Radius(float32(tok.DialogRadius)),
 			s.BorderWidth(1),
 			s.BorderColor(tok.Border),
-			s.Shadow(s.BoxShadow{Y: float32(tok.Spacing8), Blur: float32(tok.Spacing24), Color: tok.ShadowAmbient}),
 		)
+		if tok.Dark {
+			attrs = append(attrs,
+				TopLitBorder(tok, 1),
+				s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Color: tok.ShadowColor}),
+			)
+		} else {
+			attrs = append(attrs, s.Shadow(
+				s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
+				s.BoxShadow{Y: 8, Blur: 26, Color: tok.ShadowAmbient},
+			))
+		}
 	case LevelModal:
 		attrs = append(attrs,
 			s.Background(tok.Surface),
 			s.Radius(float32(tok.DialogRadius)),
 			s.BorderWidth(1),
 			s.BorderColor(tok.BorderStrong),
-			s.Shadow(s.BoxShadow{Y: float32(tok.Spacing12), Blur: float32(tok.Spacing32), Color: tok.ShadowAmbient}),
 		)
-	}
-	if tok.Dark && level >= LevelCard {
-		attrs = append(attrs, TopLitBorder(tok, 1))
+		if tok.Dark {
+			attrs = append(attrs,
+				TopLitBorder(tok, 1),
+				s.Shadow(s.BoxShadow{Y: 18, Blur: 48, Color: tok.ShadowColor}),
+			)
+		} else {
+			attrs = append(attrs, s.Shadow(s.BoxShadow{Y: 16, Blur: 44, Color: tok.ShadowColor}))
+		}
 	}
 	return s.Of(attrs...)
 }
 
 // ApplyElevation applies level's surface style (and desktop Liquid Glass for
-// floating/modal surfaces when enabled) to el.
+// floating/modal surfaces when enabled) to el without overwriting its layout
+// direction.
 func ApplyElevation(el ui.Element, tok tokens.Tokens, level Elevation) ui.Element {
-	el.BaseStyle(ElevationStyle(tok, level))
+	el.Style(ElevationStyle(tok, level))
 	if tok.LiquidGlass && !isMobileOS() {
 		switch level {
 		case LevelFloating:
@@ -107,14 +139,13 @@ func ElevationModal(tok tokens.Tokens) ui.Element {
 	return ApplyElevation(ui.Column(), tok, LevelModal)
 }
 
-// RecessedWellStyle returns the sunken inner depth style for segmented tracks,
-// keycaps, and empty icon wells.
+// RecessedWellStyle returns the borderless sunken inner depth style for
+// segmented tracks, keycaps, and empty icon wells.
 func RecessedWellStyle(tok tokens.Tokens) s.Attr {
 	return s.Of(
 		tokens.RecessedWellStyle(tok),
 		s.Radius(float32(tok.ControlRadius)),
-		s.BorderWidth(1),
-		s.BorderColor(tok.Border),
+		s.BorderWidth(0),
 	)
 }
 
@@ -296,7 +327,7 @@ func EmptyBanner(tok tokens.Tokens, opts EmptyBannerOptions) ui.Element {
 		if opts.Title != "" {
 			ui.Text(opts.Title).Style(
 				s.FontSize(float32(tok.TextBody)),
-				s.FontWeight(s.Bold),
+				s.FontWeight(s.Semibold),
 				s.TextColor(tok.Text),
 				s.TextAlign(s.Center),
 			)

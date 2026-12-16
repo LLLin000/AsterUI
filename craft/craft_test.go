@@ -138,6 +138,41 @@ func TestSurfacesAndOpticalLightAndDark(t *testing.T) {
 	}
 }
 
+func TestApplyElevationPreservesRowDirection(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		for _, level := range []Elevation{LevelSurface, LevelCard, LevelFloating} {
+			tt := ui.NewTesterWith(func() {
+				tok := tokens.TokensFor(tokens.PresetPaper, dark, true)
+				ui.Column().Style(s.Width(400), s.Padding(16)).Children(func() {
+					ApplyElevation(ui.Row().Label("elev-row"), tok, level).Style(
+						s.Width(s.Fill),
+						s.Padding(float32(tok.Spacing12)),
+						s.Gap(float32(tok.Spacing8)),
+						s.Align(s.Center),
+					).Children(func() {
+						ui.Box().Label("row-left").Style(s.Width(80), s.Height(24))
+						ui.Box().Label("row-right").Style(s.Width(80), s.Height(24))
+					})
+				})
+			}, 420, 160, ui.TesterOptions{Dark: dark})
+
+			assertNoUntracked(t, tt)
+
+			left, ok := tt.Find("row-left")
+			if !ok {
+				t.Fatalf("dark=%t level=%d: missing row-left", dark, level)
+			}
+			right, ok := tt.Find("row-right")
+			if !ok {
+				t.Fatalf("dark=%t level=%d: missing row-right", dark, level)
+			}
+			if right.X <= left.X || right.Y != left.Y {
+				t.Fatalf("dark=%t level=%d: ApplyElevation broke horizontal Row layout: left=%+v right=%+v", dark, level, left, right)
+			}
+		}
+	}
+}
+
 func TestSharedPillAndNumericRoll(t *testing.T) {
 	defer motion.SetReduceMotion(false)
 	motion.SetReduceMotion(false)

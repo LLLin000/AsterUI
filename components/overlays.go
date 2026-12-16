@@ -29,15 +29,21 @@ func Dialog(open *ui.Signal[bool], fn func(panel ui.Element)) {
 		panel.Style(
 			motion.ModalDialogTransition(),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
+				borderAttr := s.Of(s.BorderWidth(1), s.BorderColor(tok.BorderStrong))
+				shadow := s.Shadow(s.BoxShadow{Y: 16, Blur: 44, Color: tok.ShadowColor})
+				if tok.Dark {
+					borderAttr = tokens.TopLitBorder(tok, 1)
+					shadow = s.Shadow(s.BoxShadow{Y: 18, Blur: 48, Color: tok.ShadowColor})
+				}
 				return s.Of(
 					s.Background(tok.Surface),
-					tokens.TopLitBorder(tok, 1),
+					borderAttr,
 					s.Radius(float32(tok.DialogRadius)),
 					s.Padding(float32(tok.Spacing20)),
 					s.Gap(float32(tok.Spacing16)),
 					s.MinWidth(320),
 					s.MaxWidth(520),
-					s.Shadow(s.BoxShadow{Y: 16, Blur: 40, Color: tok.ShadowColor}),
+					shadow,
 				)
 			}),
 		)
@@ -113,13 +119,22 @@ func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(panel ui.Element)
 		panel.Style(
 			motion.AnchoredPopoverTransition(),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
+				borderAttr := s.Of(s.BorderWidth(1), s.BorderColor(tok.Border))
+				shadow := s.Shadow(
+					s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
+					s.BoxShadow{Y: 8, Blur: 26, Color: tok.ShadowAmbient},
+				)
+				if tok.Dark {
+					borderAttr = tokens.TopLitBorder(tok, 1)
+					shadow = s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Color: tok.ShadowColor})
+				}
 				return s.Of(
 					s.Background(tok.Surface),
-					tokens.TopLitBorder(tok, 1),
-					s.Radius(float32(tok.PanelRadius)),
+					borderAttr,
+					s.Radius(float32(tok.DialogRadius)),
 					s.Padding(float32(tok.Spacing12)),
 					s.Gap(float32(tok.Spacing8)),
-					s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowAmbient}),
+					shadow,
 				)
 			}),
 		)
