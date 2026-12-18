@@ -51,11 +51,11 @@ type MobileNavBarOptions struct {
 func MobileNavBar(tok tokens.Tokens, opts MobileNavBarOptions) ui.Element {
 	cancelLbl := opts.CancelLabel
 	if cancelLbl == "" {
-		cancelLbl = "Cancel"
+		cancelLbl = "取消"
 	}
 	saveLbl := opts.SaveLabel
 	if saveLbl == "" {
-		saveLbl = "Save"
+		saveLbl = "保存"
 	}
 	saveDisabled := func() bool {
 		if opts.SaveDisabled != nil {
@@ -167,6 +167,7 @@ type MobileSheetOptions struct {
 	Label             string
 	MaxHeightFraction float32
 	NoGrabber         bool
+	Background        s.Color
 }
 
 // MobileSheet renders a bottom sheet anchored to the bottom of the screen with
@@ -208,11 +209,15 @@ func MobileSheet(tok tokens.Tokens, open *ui.Signal[bool], opts MobileSheetOptio
 			s.Padding(0),
 		)
 
+		panelBg := tok.Surface
+		if opts.Background.IsSet() {
+			panelBg = opts.Background
+		}
 		panel.Role(ui.RoleDialog).Style(
 			sheetTransition,
 			s.Width(s.Fill),
 			s.MaxHeight(s.Percent(maxFrac*100)),
-			s.Background(tok.Surface),
+			s.Background(panelBg),
 			s.Radius(float32(tok.DialogRadius), float32(tok.DialogRadius), 0, 0),
 			TopLitBorder(tok, 1),
 			s.Shadow(s.BoxShadow{Y: -4, Blur: 20, Color: tok.ShadowAmbient}),
@@ -306,7 +311,7 @@ func MobileListGroup(tok tokens.Tokens, header string, rows []MobileListRow) ui.
 					Role(ui.RoleListItem).
 					Disabled(row.Disabled).
 					Style(
-						motion.TactilePress(),
+						motion.TactileRowPress(),
 						s.Width(s.Fill),
 						s.MinHeight(rowMinH),
 						s.Padding(float32(tok.Spacing12), float32(tok.Spacing16)),

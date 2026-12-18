@@ -19,7 +19,12 @@ type TextBoxOptions struct {
 }
 
 func inputFieldStyle(tok tokens.Tokens) s.Attr {
+	focusShadow := s.Shadow(
+		s.BoxShadow{Spread: 3, Blur: 0, Color: tok.InfoText.Alpha(0.22)},
+		s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient},
+	)
 	return s.Of(
+		ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Micro), Colors: true, Shadow: true}),
 		s.MinHeight(float32(tok.InputHeight)),
 		s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
 		s.Radius(float32(tok.ControlRadius)),
@@ -34,13 +39,13 @@ func inputFieldStyle(tok tokens.Tokens) s.Attr {
 		s.Pressed(s.Background(tok.Surface), s.BorderColor(tok.BorderStrong)),
 		s.Focused(
 			s.Background(tok.Surface),
-			s.BorderColor(tok.BorderFocused),
-			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
+			s.BorderColor(tok.InfoText),
+			focusShadow,
 		),
 		s.FocusVisible(
 			s.Background(tok.Surface),
-			s.BorderColor(tok.BorderFocused),
-			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
+			s.BorderColor(tok.InfoText),
+			focusShadow,
 		),
 		s.Invalid(s.BorderColor(tok.Danger)),
 		s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
@@ -195,9 +200,9 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			return s.Of(
 				inputFieldStyle(tok),
-				s.MinWidth(140),
+				s.MinWidth(64),
 				s.Gap(float32(tok.Spacing8)),
-				s.Pressed(s.Background(tok.Surface), s.BorderColor(tok.BorderFocused)),
+				s.Pressed(s.Background(tok.Surface), s.BorderColor(tok.InfoText)),
 				s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled), s.Cursor(s.CursorDefault)),
 			)
 		}),
@@ -210,7 +215,7 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 		ui.Text(func() string {
 			lbl := labelFor(selected.Get())
 			if lbl == "" {
-				return "Select…"
+				return "请选择…"
 			}
 			return lbl
 		}).Style(
@@ -222,7 +227,25 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 				return s.TextColor(tok.Text)
 			}),
 		)
-		IconBoxSized(lucide.ChevronDown(), Tokens().IconSm)
+		ui.Box().Style(
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.NoShrink(true),
+			ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Pose: true}),
+			s.When(sel.Open, s.Rotate(180)),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				sz := float32(tok.IconBoxSize)
+				return s.Of(s.Width(sz), s.Height(sz))
+			}),
+		).Children(func() {
+			ui.Icon(lucide.ChevronDown()).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Width(float32(tok.IconSm)),
+					s.Height(float32(tok.IconSm)),
+					s.TextColor(tok.TextMuted),
+				)
+			}))
+		})
 	})
 
 	sel.Popup(func(panel ui.Element) {

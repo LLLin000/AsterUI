@@ -20,12 +20,15 @@ type DialogOptions struct {
 // Dialog displays a modal dialog backed by ui.DialogBase while open is true.
 func Dialog(open *ui.Signal[bool], fn func(panel ui.Element)) {
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
-		backdrop.Style(themeStyle(func(tok tokens.Tokens) s.Attr {
-			return s.Of(
-				s.Background(tok.Scrim),
-				s.Padding(float32(tok.Spacing24)),
-			)
-		}))
+		backdrop.Style(
+			motion.MobileOverlayFadeTransition(),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Background(tok.Scrim),
+					s.Padding(float32(tok.Spacing24)),
+				)
+			}),
+		)
 		panel.Style(
 			motion.ModalDialogTransition(),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
@@ -42,7 +45,7 @@ func Dialog(open *ui.Signal[bool], fn func(panel ui.Element)) {
 					s.Padding(float32(tok.Spacing20)),
 					s.Gap(float32(tok.Spacing16)),
 					s.MinWidth(320),
-					s.MaxWidth(520),
+					s.MaxWidth(s.Percent(92)),
 					shadow,
 				)
 			}),
@@ -56,9 +59,11 @@ func Dialog(open *ui.Signal[bool], fn func(panel ui.Element)) {
 // DialogWith displays a structured modal dialog with optional header, close button, and footer.
 func DialogWith(open *ui.Signal[bool], opts DialogOptions, content func()) {
 	Dialog(open, func(panel ui.Element) {
-		if opts.MaxWidth > 0 {
-			panel.Style(s.MaxWidth(opts.MaxWidth))
+		maxW := opts.MaxWidth
+		if maxW <= 0 {
+			maxW = 520
 		}
+		panel.Style(s.MaxWidth(maxW))
 		if opts.Title != "" {
 			panel.Label(opts.Title)
 			ui.Row().Style(
@@ -152,7 +157,7 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V, shortcut ...string) ui
 	}
 	ui.TooltipBase(anchor, text, func(tip ui.Element) {
 		tip.Style(
-			motion.QuickPaletteTransition(),
+			motion.TooltipTransition(),
 			s.Direction(s.Horizontal),
 			s.Align(s.Center),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
@@ -245,17 +250,32 @@ func Toasts() {
 		default:
 			icon = lucide.Info()
 		}
-		tok := Tokens()
-		iconCol := tok.TextMuted
-		switch t.Type {
-		case "error":
-			iconCol = tok.Danger
-		case "warning":
-			iconCol = tok.Warning
-		case "success":
-			iconCol = tok.Success
-		}
-		IconBoxSized(icon, tok.IconMd, iconCol)
+		ui.Box().Style(
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.NoShrink(true),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				sz := float32(tok.IconBoxSize)
+				return s.Of(s.Width(sz), s.Height(sz))
+			}),
+		).Children(func() {
+			ui.Icon(icon).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+				iconCol := tok.TextMuted
+				switch t.Type {
+				case "error":
+					iconCol = tok.Danger
+				case "warning":
+					iconCol = tok.Warning
+				case "success":
+					iconCol = tok.Success
+				}
+				return s.Of(
+					s.Width(float32(tok.IconMd)),
+					s.Height(float32(tok.IconMd)),
+					s.TextColor(iconCol),
+				)
+			}))
+		})
 
 		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 			ui.Text(t.Title).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
@@ -307,7 +327,23 @@ func Toasts() {
 				)
 			}),
 		).Children(func() {
-			IconBoxSized(lucide.X(), Tokens().IconSm, Tokens().TextMuted)
+			ui.Box().Style(
+				s.Align(s.Center),
+				s.Justify(s.Center),
+				s.NoShrink(true),
+				themeStyle(func(tok tokens.Tokens) s.Attr {
+					sz := float32(tok.IconBoxSize)
+					return s.Of(s.Width(sz), s.Height(sz))
+				}),
+			).Children(func() {
+				ui.Icon(lucide.X()).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+					return s.Of(
+						s.Width(float32(tok.IconSm)),
+						s.Height(float32(tok.IconSm)),
+						s.TextColor(tok.TextMuted),
+					)
+				}))
+			})
 		})
 	})
 }

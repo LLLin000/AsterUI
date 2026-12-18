@@ -36,6 +36,7 @@ func Segmented(selected *ui.Signal[int], labels ...string) ui.Element {
 
 func buildSegmentedTabs(selected *ui.Signal[int], labels []string) ui.Element {
 	seg := ui.SegmentedBase(selected)
+	matchKey := tabMatchKey{id: seg}
 	seg.Group.BaseStyle(
 		s.Direction(s.Horizontal),
 		s.Align(s.Center),
@@ -52,7 +53,8 @@ func buildSegmentedTabs(selected *ui.Signal[int], labels []string) ui.Element {
 		}),
 	)
 	seg.Group.Children(func() {
-		for _, lbl := range labels {
+		for i, lbl := range labels {
+			idx := i
 			name := lbl
 			seg.Segment().Label(name).BaseStyle(
 				s.Align(s.Center),
@@ -61,17 +63,10 @@ func buildSegmentedTabs(selected *ui.Signal[int], labels []string) ui.Element {
 				s.NoWrap(true),
 			).Style(
 				motion.TactilePress(),
-				ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Colors: true}),
+				ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Colors: true, Pose: true}),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
 					pad := tok.Spacing4
 					innerRadius := tok.InnerPanelRadius(pad)
-					checkedShadow := s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient})
-					if tok.Dark {
-						checkedShadow = s.Shadow(
-							s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
-							s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient},
-						)
-					}
 					return s.Of(
 						s.Padding(float32(pad), float32(tok.Spacing12)),
 						s.Radius(innerRadius),
@@ -84,15 +79,34 @@ func buildSegmentedTabs(selected *ui.Signal[int], labels []string) ui.Element {
 						s.FocusVisible(s.BorderWidth(1), s.BorderColor(tok.BorderFocused)),
 						s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
 						s.Checked(
-							s.Background(tok.Surface),
-							s.BorderWidth(0),
 							s.TextColor(tok.Text),
 							s.FontWeight(s.Semibold),
-							checkedShadow,
 						),
 					)
 				}),
 			).Children(func() {
+				ui.Show(func() bool { return selected.Get() == idx }, func() {
+					ui.Box().Style(
+						s.Position(s.Absolute),
+						s.Top(0), s.Right(0), s.Bottom(0), s.Left(0),
+						motion.SharedPillTransition(matchKey),
+						themeStyle(func(tok tokens.Tokens) s.Attr {
+							innerRadius := tok.InnerPanelRadius(tok.Spacing4)
+							checkedShadow := s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient})
+							if tok.Dark {
+								checkedShadow = s.Shadow(
+									s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
+									s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient},
+								)
+							}
+							return s.Of(
+								s.Radius(innerRadius),
+								s.Background(tok.Surface),
+								checkedShadow,
+							)
+						}),
+					)
+				})
 				ui.Text(name).Style(s.SingleLine(true))
 			})
 		}
@@ -216,13 +230,10 @@ func Collapsible(label string, open *ui.Signal[bool], fn func()) ui.Element {
 				)
 			}),
 		).Children(func() {
-			ui.Icon(func() *ui.SVG {
-				if open.Get() {
-					return lucide.ChevronDown()
-				}
-				return lucide.ChevronRight()
-			}).Style(
+			ui.Icon(lucide.ChevronRight()).Style(
 				s.NoShrink(true),
+				ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Pose: true}),
+				s.When(open, s.Rotate(90)),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
 					return s.Of(
 						s.Width(float32(tok.IconSm)),

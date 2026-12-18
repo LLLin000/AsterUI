@@ -50,11 +50,7 @@ func ListItem(tok tokens.Tokens, opts ListItemOptions) ui.Element {
 	padX := float32(tok.Spacing8)
 
 	rowBase := []s.Attr{
-		motion.TactilePress(),
-		ui.Animate(&ui.Transition{
-			Animation: motion.Effective(motion.Instant),
-			Colors:    true,
-		}),
+		motion.TactileRowPress(),
 		s.Width(s.Fill),
 		s.MinWidth(0),
 		s.Padding(padY, padX),
@@ -147,13 +143,13 @@ func ListItem(tok tokens.Tokens, opts ListItemOptions) ui.Element {
 			switch {
 			case opts.HoverEndSlot != nil && opts.EndSlot != nil:
 				ui.Show(func() bool { return hovered.Get() && !opts.Disabled }, func() {
-					ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(float32(tok.Spacing4))).Children(opts.HoverEndSlot)
+					ui.Row().Style(motion.HoverFadeTransition(), s.NoShrink(true), s.Align(s.Center), s.Gap(float32(tok.Spacing4))).Children(opts.HoverEndSlot)
 				}, func() {
-					ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(float32(tok.Spacing4))).Children(opts.EndSlot)
+					ui.Row().Style(motion.HoverFadeTransition(), s.NoShrink(true), s.Align(s.Center), s.Gap(float32(tok.Spacing4))).Children(opts.EndSlot)
 				})
 			case opts.HoverEndSlot != nil:
 				ui.Show(func() bool { return hovered.Get() && !opts.Disabled }, func() {
-					ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(float32(tok.Spacing4))).Children(opts.HoverEndSlot)
+					ui.Row().Style(motion.HoverFadeTransition(), s.NoShrink(true), s.Align(s.Center), s.Gap(float32(tok.Spacing4))).Children(opts.HoverEndSlot)
 				})
 			case opts.EndSlot != nil:
 				ui.Row().Style(s.NoShrink(true), s.Align(s.Center), s.Gap(float32(tok.Spacing4))).Children(opts.EndSlot)

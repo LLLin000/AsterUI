@@ -122,6 +122,24 @@ var (
 		Oklab: true,
 	}
 
+	// SwitchSpring drives iOS-style switch thumb bounce (~220ms, subtle 0.14 bounce).
+	SwitchSpring = ui.Animation{
+		Spring: ui.SpringOptions{
+			Duration: 220 * time.Millisecond,
+			Bounce:   0.14,
+		},
+		Oklab: true,
+	}
+
+	// CheckmarkSpring drives crisp checkmark / radio dot spring entry (~180ms, 0.25 bounce).
+	CheckmarkSpring = ui.Animation{
+		Spring: ui.SpringOptions{
+			Duration: 180 * time.Millisecond,
+			Bounce:   0.25,
+		},
+		Oklab: true,
+	}
+
 	// QuickPalette drives ultra-snappy ~95ms ease-out emergence for high-frequency command palettes.
 	QuickPalette = ui.Animation{
 		Duration: 95 * time.Millisecond,
@@ -277,6 +295,31 @@ func DialogSurfaceTransition() s.Attr {
 		s.Enter(s.Opacity(0), s.Scale(0.96), s.Y(6)),
 		s.Exit(s.Opacity(0), s.Scale(0.98), s.Y(4)),
 	)
+}
+
+// TooltipTransition drives crisp 100ms anchored tooltip emergence with automatic
+// Flip mirroring when the tooltip flips above or below its anchor.
+func TooltipTransition() s.Attr {
+	if ReducedMotionEnabled() {
+		return reducedFadeAttr(75*time.Millisecond, MicroFade)
+	}
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation:    Micro,
+			Opacity:      true,
+			Pose:         true,
+			Flip:         true,
+			ExitDuration: 75 * time.Millisecond,
+			ExitEase:     ui.EaseOut,
+		}),
+		s.Enter(s.Opacity(0), s.Scale(0.97), s.Y(-4)),
+		s.Exit(s.Opacity(0), s.Scale(0.98), s.Y(-2)),
+	)
+}
+
+// HoverFadeTransition fades progressive-disclosure hover slots in and out smoothly.
+func HoverFadeTransition() s.Attr {
+	return reducedFadeAttr(80*time.Millisecond, MicroFade)
 }
 
 // QuickPaletteTransition drives ultra-snappy ~95ms emergence for high-frequency
@@ -542,6 +585,25 @@ func TactilePress() s.Attr {
 			Pose:      true,
 		}),
 		s.Pressed(s.Scale(0.97)),
+	)
+}
+
+// TactileRowPress applies a subtle 0.992 :active press scale and Micro color transition
+// calibrated for wide list rows and cards without excessive horizontal shrinkage.
+func TactileRowPress() s.Attr {
+	if ReducedMotionEnabled() {
+		return ui.Animate(&ui.Transition{
+			Animation: Effective(Micro),
+			Colors:    true,
+		})
+	}
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation: Micro,
+			Pose:      true,
+			Colors:    true,
+		}),
+		s.Pressed(s.Scale(0.992)),
 	)
 }
 

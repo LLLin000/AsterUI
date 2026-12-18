@@ -2,6 +2,7 @@ package components
 
 import (
 	"github.com/LLLin000/AsterUI/icons/lucide"
+	"github.com/LLLin000/AsterUI/motion"
 	"github.com/LLLin000/AsterUI/tokens"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -92,14 +93,11 @@ func Tree[T any, K comparable, V ui.ListValue[T]](roots V, key func(T) K, childr
 						)
 					}),
 				).Children(func() {
-					ui.Icon(func() *ui.SVG {
-						if r.Expanded() {
-							return lucide.ChevronDown()
-						}
-						return lucide.ChevronRight()
-					}).Style(
+					ui.Icon(lucide.ChevronRight()).Style(
 						s.Width(float32(tok.IconSm)),
 						s.Height(float32(tok.IconSm)),
+						ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Pose: true}),
+						s.When(r.Expanded, s.Rotate(90)),
 						themeStyle(func(tok tokens.Tokens) s.Attr {
 							return s.TextColor(tok.TextMuted)
 						}),

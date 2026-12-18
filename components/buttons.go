@@ -28,6 +28,7 @@ type ButtonOptions struct {
 func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 	switch v {
 	case ButtonPrimary:
+		pressedBg := tok.AccentHover.Mix(tok.Text, 0.08)
 		return s.Of(
 			s.Padding(float32(tok.Spacing4), float32(tok.Spacing16)),
 			s.Background(tok.Accent),
@@ -36,7 +37,7 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 			s.BorderColor(tok.Accent),
 			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
 			s.Hover(s.Background(tok.AccentHover), s.BorderColor(tok.AccentHover)),
-			s.Pressed(s.Background(tok.AccentHover), s.BorderColor(tok.AccentHover)),
+			s.Pressed(s.Background(pressedBg), s.BorderColor(pressedBg), s.Opacity(0.92)),
 			s.FocusVisible(s.BorderColor(tok.BorderFocused)),
 			s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled)),
 		)
@@ -99,6 +100,10 @@ func buttonVariantStyle(tok tokens.Tokens, v ButtonVariant) s.Attr {
 }
 
 func buttonBaseMetrics(tok tokens.Tokens) s.Attr {
+	pressAttr := s.Of()
+	if !motion.ReducedMotionEnabled() {
+		pressAttr = s.Pressed(s.Scale(0.97))
+	}
 	return s.Of(
 		s.MinHeight(float32(tok.ButtonHeight)),
 		s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
@@ -111,8 +116,8 @@ func buttonBaseMetrics(tok tokens.Tokens) s.Attr {
 		s.Cursor(s.CursorPointer),
 		s.NoShrink(true),
 		s.NoWrap(true),
-		ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Instant), Colors: true}),
-		motion.TactilePress(),
+		ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Micro), Colors: true, Pose: true, Shadow: true}),
+		pressAttr,
 	)
 }
 
