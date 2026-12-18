@@ -115,11 +115,11 @@ func ApplyCapsuleGlass(el ui.Element, tok Tokens, interactive bool) ui.Element {
 		if tok.LiquidGlass && !isMobileFastSurface() {
 			return el.Material(glass.Glass{
 				Style:       glass.Clear,
-				Tint:        s.RGBA(24, 26, 33, 0.84),
+				Tint:        s.RGBA(24, 26, 33, 0.90),
 				Interactive: interactive,
 			})
 		}
-		return el.Style(s.Background(s.RGBA(24, 26, 34, 0.92)))
+		return el.Style(s.Background(s.RGBA(24, 26, 34, 0.94)))
 	}
 	el.Style(
 		s.Shadow(s.BoxShadow{Y: 8, Blur: 28, Color: s.RGBA(0, 0, 0, 0.11)}),
@@ -129,11 +129,11 @@ func ApplyCapsuleGlass(el ui.Element, tok Tokens, interactive bool) ui.Element {
 	if tok.LiquidGlass && !isMobileFastSurface() {
 		return el.Material(glass.Glass{
 			Style:       glass.Regular,
-			Tint:        tok.Surface.Alpha(0.76),
+			Tint:        tok.Surface.Alpha(0.88),
 			Interactive: interactive,
 		})
 	}
-	return el.Style(s.Background(tok.Surface.Alpha(0.95)))
+	return el.Style(s.Background(tok.Surface.Alpha(0.96)))
 }
 
 // ApplyPanelGlass applies clean sheet/drawer frosted surfaces.

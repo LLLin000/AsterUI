@@ -723,3 +723,9 @@ func EdgeFadeX(el ui.Element, leftFade, rightFade bool) ui.Element {
 func EdgeFadeY(el ui.Element, topFade, bottomFade bool) ui.Element {
 	return applyEdgeFade(el, 180, 0.06, topFade, bottomFade)
 }
+
+// EdgeFadeYWith applies vertical alpha mask feathering with a custom feather
+// fraction (e.g. 0.13 above a floating mobile capsule dock).
+func EdgeFadeYWith(el ui.Element, topFade, bottomFade bool, feather float32) ui.Element {
+	return applyEdgeFade(el, 180, feather, topFade, bottomFade)
+}
