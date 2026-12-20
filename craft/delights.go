@@ -31,27 +31,38 @@ func CopyMorphButton(
 	if copied == nil {
 		copied = ui.NewSignal(false)
 	}
-	isCopied := copied.Get()
-	bg := tok.Elevated
-	hoverBg := tok.SelectedRow
-	if isCopied {
-		bg = tok.Success.Alpha(0.12)
-		hoverBg = tok.Success.Alpha(0.16)
-	}
+	c := ui.Current()
+	var cancelReset func()
+	ui.OnCleanup(func() {
+		if cancelReset != nil {
+			cancelReset()
+			cancelReset = nil
+		}
+	})
 	btn := ui.ButtonBase().Key(key).Label(func() string {
 		if copied.Get() {
 			return copiedLabel
 		}
 		return label
-	}()).Style(
+	}).Style(
 		s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
 		s.Radius(float32(tok.ControlRadius)),
-		s.Background(bg),
+		s.Dynamic(func() s.Attr {
+			if copied.Get() {
+				return s.Of(
+					s.Background(tok.Success.Alpha(0.12)),
+					s.Hover(s.Background(tok.Success.Alpha(0.16))),
+				)
+			}
+			return s.Of(
+				s.Background(tok.Elevated),
+				s.Hover(s.Background(tok.SelectedRow)),
+			)
+		}),
 		s.BorderWidth(0),
 		s.Align(s.Center),
 		s.Justify(s.Center),
 		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(hoverBg)),
 		ui.Animate(&ui.Transition{
 			Animation: motion.Effective(motion.Micro),
 			Colors:    true,
@@ -96,9 +107,16 @@ func CopyMorphButton(
 			onCopy()
 		}
 		copied.Set(true)
-		time.AfterFunc(1600*time.Millisecond, func() {
-			copied.Set(false)
-		})
+		if cancelReset != nil {
+			cancelReset()
+			cancelReset = nil
+		}
+		if c != nil {
+			cancelReset = c.After(1600*time.Millisecond, func() {
+				cancelReset = nil
+				copied.Set(false)
+			})
+		}
 	})
 	return btn
 }

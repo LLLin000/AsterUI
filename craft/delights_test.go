@@ -2,6 +2,7 @@ package craft
 
 import (
 	"testing"
+	"time"
 
 	"github.com/LLLin000/AsterUI/tokens"
 	s "github.com/egoist/mygo/style"
@@ -33,6 +34,10 @@ func TestCopyMorphAndChecklistRow(t *testing.T) {
 	tt.Frame()
 	if calledCopy != 1 || !copiedSig.Peek() || !tt.HasText("已复制") {
 		t.Fatalf("expected copy morph state, called=%d copied=%v texts=%v", calledCopy, copiedSig.Peek(), tt.Texts())
+	}
+	tt.Advance(1700 * time.Millisecond)
+	if copiedSig.Peek() || !tt.HasText("复制结果") {
+		t.Fatalf("expected copy morph state to revert via c.After, copied=%v texts=%v", copiedSig.Peek(), tt.Texts())
 	}
 	if err := tt.Click("样本裂解与分流"); err != nil {
 		t.Fatalf("click checklist row: %v", err)

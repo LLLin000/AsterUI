@@ -485,6 +485,11 @@ func InspectorActionStrip(tok tokens.Tokens, actions []InspectorAction) ui.Eleme
 				bg, hoverBg, fg = tok.Elevated, tok.SelectedRow, tok.Text
 			}
 
+			hoverAttr := s.Hover(s.Background(hoverBg))
+			if tone == InspectorActionGhost {
+				hoverAttr = s.Hover(s.Background(hoverBg), s.TextColor(tok.Text))
+			}
+
 			btn := ui.ButtonBase().
 				Label(a.Label).
 				Disabled(a.Disabled).
@@ -507,7 +512,7 @@ func InspectorActionStrip(tok tokens.Tokens, actions []InspectorAction) ui.Eleme
 					s.NoShrink(true),
 					s.Cursor(s.CursorPointer),
 					s.When(hasShadow, s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient})),
-					s.When(!a.Disabled, s.Hover(s.Background(hoverBg), s.When(tone == InspectorActionGhost, s.TextColor(tok.Text)))),
+					s.When(!a.Disabled, hoverAttr),
 					s.FocusVisible(s.BorderWidth(1), s.BorderColor(tok.BorderFocused)),
 					s.Disabled(s.Opacity(0.45)),
 				)

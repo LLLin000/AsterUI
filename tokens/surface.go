@@ -2,6 +2,7 @@ package tokens
 
 import (
 	"runtime"
+	"time"
 
 	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
@@ -80,60 +81,218 @@ func TopLitBorder(tok Tokens, width float32) s.Attr {
 	)
 }
 
-// ApplyChromeGlass equips top bars with a crisp frosted surface on desktop
-// and an opaque-leaning fast surface on mobile.
+// ScrollEdgeKind selects the position and frost mode of ApplyScrollEdgeGlass.
+type ScrollEdgeKind uint8
+
+const (
+	ScrollEdgeTopSoft    ScrollEdgeKind = iota // Soft progressive fade under a floating top bar (default)
+	ScrollEdgeBottomSoft                       // Soft progressive fade above a floating bottom bar
+	ScrollEdgeTopHard                          // Uniform frosted blur + hairline under a top bar
+	ScrollEdgeBottomHard                       // Uniform frosted blur + hairline above a bottom bar
+)
+
+// ApplyChromeGlass equips top bars with crisp Liquid Glass refraction on desktop
+// (subtle specular rim, zero muddy shadows) and a clean opaque-leaning surface on
+// mobile or when Liquid Glass is disabled.
 func ApplyChromeGlass(el ui.Element, tok Tokens, interactive bool) ui.Element {
 	if tok.LiquidGlass && !isMobileFastSurface() {
 		if tok.Dark {
+			el.Style(
+				s.BorderWidth(0, 0, 1, 0),
+				s.BorderColor(tok.SpecularRimTop),
+			)
 			return el.Material(glass.Glass{
-				Style:       glass.Clear,
-				Tint:        s.RGBA(20, 22, 28, 0.86),
+				Style:       glass.Regular,
+				Clarity:     0.35,
+				Tint:        tok.Surface.Alpha(0.28),
 				Interactive: interactive,
 			})
 		}
+		el.Style(
+			s.BorderWidth(0, 0, 1, 0),
+			s.BorderColor(tok.BorderSubtle),
+		)
 		return el.Material(glass.Glass{
 			Style:       glass.Regular,
-			Tint:        tok.Surface.Alpha(0.76),
+			Clarity:     0.35,
+			Tint:        tok.Surface.Alpha(0.24),
 			Interactive: interactive,
 		})
 	}
 	if tok.Dark {
-		return el.Style(s.Background(s.RGBA(20, 22, 28, 0.94)))
+		return el.Style(
+			s.Background(tok.Surface.Alpha(0.95)),
+			s.BorderWidth(0, 0, 1, 0),
+			s.BorderColor(tok.BorderSubtle),
+		)
 	}
-	return el.Style(s.Background(tok.Surface.Alpha(0.95)))
+	return el.Style(
+		s.Background(tok.Surface.Alpha(0.96)),
+		s.BorderWidth(0, 0, 1, 0),
+		s.BorderColor(tok.BorderSubtle),
+	)
 }
 
-// ApplyCapsuleGlass equips floating pills/toolbars with shadow, border, and
-// Liquid Glass on desktop (single-pass translucent fill on mobile).
+// ApplyCapsuleGlass equips floating pills/toolbars with crisp Liquid Glass
+// refraction, whisper-subtle specular rim lighting, and zero muddy heavy shadows
+// on desktop (graceful opaque-leaning translucent fill on mobile or when disabled).
 func ApplyCapsuleGlass(el ui.Element, tok Tokens, interactive bool) ui.Element {
-	if tok.Dark {
-		el.Style(
-			s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Color: s.RGBA(0, 0, 0, 0.56)}),
-			s.BorderWidth(1),
-			s.BorderColor(s.RGBA(255, 255, 255, 0.14)),
-		)
-		if tok.LiquidGlass && !isMobileFastSurface() {
+	if tok.LiquidGlass && !isMobileFastSurface() {
+		if tok.Dark {
+			el.Style(
+				TopLitBorder(tok, 1),
+				s.Shadow(s.BoxShadow{Y: 2, Blur: 10, Color: tok.ShadowAmbient}),
+			)
 			return el.Material(glass.Glass{
-				Style:       glass.Clear,
-				Tint:        s.RGBA(24, 26, 33, 0.90),
+				Style:       glass.Regular,
+				Tint:        tok.Surface.Alpha(0.26),
 				Interactive: interactive,
 			})
 		}
-		return el.Style(s.Background(s.RGBA(24, 26, 34, 0.94)))
+		el.Style(
+			s.BorderWidth(1),
+			s.BorderColor(tok.SpecularRim),
+			s.Shadow(s.BoxShadow{Y: 2, Blur: 10, Color: tok.ShadowAmbient}),
+		)
+		return el.Material(glass.Glass{
+			Style:       glass.Regular,
+			Tint:        tok.Surface.Alpha(0.22),
+			Interactive: interactive,
+		})
 	}
-	el.Style(
-		s.Shadow(s.BoxShadow{Y: 8, Blur: 28, Color: s.RGBA(0, 0, 0, 0.11)}),
+	if tok.Dark {
+		return el.Style(
+			s.Background(tok.Elevated.Alpha(0.95)),
+			TopLitBorder(tok, 1),
+			s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: tok.ShadowAmbient}),
+		)
+	}
+	return el.Style(
+		s.Background(tok.Surface.Alpha(0.96)),
+		s.BorderWidth(1),
+		s.BorderColor(tok.Border),
+		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: tok.ShadowAmbient}),
+	)
+}
+
+// NewLiquidGroup creates a macOS 26+ NSGlassEffectContainerView-style row whose
+// child panes (registered via g.Pane(child)) optically merge into one continuous
+// Liquid Glass surface when close together and separate cleanly when spaced apart.
+func NewLiquidGroup(tok Tokens, radius ...float32) *glass.GroupElement {
+	r := float32(tok.PillRadius)
+	if len(radius) > 0 && radius[0] > 0 {
+		r = radius[0]
+	}
+	tint := tok.Surface.Alpha(0.22)
+	if tok.Dark {
+		tint = tok.Surface.Alpha(0.26)
+	}
+	return glass.NewGroup(glass.Group{
+		Style:  glass.Regular,
+		Tint:   tint,
+		Radius: r,
+		Merge:  24,
+	})
+}
+
+// ApplyLiquidGroup equips a container element with a unified Liquid Glass group
+// surface (subtle specular rim + clean refraction on desktop, crisp translucent
+// fallback when Liquid Glass is disabled or on mobile). For multi-capsule SDF
+// merging of up to 8 adjacent panes, see NewLiquidGroup.
+func ApplyLiquidGroup(el ui.Element, tok Tokens) ui.Element {
+	if tok.LiquidGlass && !isMobileFastSurface() {
+		tint := tok.Surface.Alpha(0.22)
+		if tok.Dark {
+			tint = tok.Surface.Alpha(0.26)
+			el.Style(TopLitBorder(tok, 1))
+		} else {
+			el.Style(s.BorderWidth(1), s.BorderColor(tok.SpecularRim))
+		}
+		return el.Material(glass.Glass{
+			Style:   glass.Regular,
+			Clarity: 0.25,
+			Tint:    tint,
+		})
+	}
+	if tok.Dark {
+		return el.Style(
+			s.Background(tok.Elevated.Alpha(0.94)),
+			TopLitBorder(tok, 1),
+		)
+	}
+	return el.Style(
+		s.Background(tok.Surface.Alpha(0.95)),
 		s.BorderWidth(1),
 		s.BorderColor(tok.Border),
 	)
-	if tok.LiquidGlass && !isMobileFastSurface() {
-		return el.Material(glass.Glass{
-			Style:       glass.Regular,
-			Tint:        tok.Surface.Alpha(0.88),
-			Interactive: interactive,
-		})
+}
+
+// ApplyScrollEdgeGlass equips an absolute-positioned overlay strip with macOS 26+
+// progressive scroll edge fading or frosting under a floating top or bottom
+// toolbar via glass.ScrollEdge. Defaults to ScrollEdgeTopSoft when edge is omitted.
+func ApplyScrollEdgeGlass(el ui.Element, tok Tokens, edge ...ScrollEdgeKind) ui.Element {
+	kind := ScrollEdgeTopSoft
+	if len(edge) > 0 {
+		kind = edge[0]
 	}
-	return el.Style(s.Background(tok.Surface.Alpha(0.96)))
+	bottom := kind == ScrollEdgeBottomSoft || kind == ScrollEdgeBottomHard
+	hard := kind == ScrollEdgeTopHard || kind == ScrollEdgeBottomHard
+	if !tok.LiquidGlass || isMobileFastSurface() {
+		if !hard {
+			angle := float32(180)
+			if bottom {
+				angle = 0
+			}
+			return el.Style(ui.GradientFill(ui.LinearGradient{
+				From:  tok.Canvas.Alpha(0.86),
+				To:    tok.Canvas.Alpha(0),
+				Angle: angle,
+			}))
+		}
+		return el.Style(s.Background(tok.Canvas.Alpha(0.95)))
+	}
+	return el.Material(glass.ScrollEdge{
+		Hard:       hard,
+		Bottom:     bottom,
+		Background: tok.Canvas,
+	})
+}
+
+// ApplyLiquidCard equips an interactive card with a subtle top specular rim and
+// fluid Oklab spring transitions across colors, border, pose, shadow, and size
+// on hover and press.
+func ApplyLiquidCard(el ui.Element, tok Tokens) ui.Element {
+	cardSpring := ui.Animation{
+		Spring: ui.SpringOptions{
+			Duration: 196 * time.Millisecond,
+			Bounce:   0.105,
+		},
+		Oklab: true,
+	}
+	return el.Style(
+		s.Background(tok.Surface),
+		TopLitBorder(tok, 1),
+		s.Radius(float32(tok.PanelRadius)),
+		s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
+		s.Hover(
+			s.Background(tok.Elevated),
+			s.BorderColor(tok.BorderStrong),
+			s.Y(-1),
+			s.Shadow(s.BoxShadow{Y: 4, Blur: 12, Color: tok.ShadowAmbient}),
+		),
+		s.Pressed(
+			s.Background(tok.SelectedRow),
+			s.Scale(0.992),
+			s.Y(0),
+		),
+		ui.Animate(&ui.Transition{
+			Colors:    true,
+			Pose:      true,
+			Shadow:    true,
+			Size:      true,
+			Animation: cardSpring,
+		}),
+	)
 }
 
 // ApplyPanelGlass applies clean sheet/drawer frosted surfaces.
@@ -141,19 +300,19 @@ func ApplyPanelGlass(el ui.Element, tok Tokens, clarity float32) ui.Element {
 	if tok.LiquidGlass && !isMobileFastSurface() {
 		if tok.Dark {
 			return el.Material(glass.Glass{
-				Style:   glass.Clear,
+				Style:   glass.Regular,
 				Clarity: clarity,
-				Tint:    s.RGBA(20, 22, 28, 0.92),
+				Tint:    tok.Surface.Alpha(0.32),
 			})
 		}
 		return el.Material(glass.Glass{
 			Style:   glass.Regular,
 			Clarity: clarity,
-			Tint:    tok.Surface.Alpha(0.86),
+			Tint:    tok.Surface.Alpha(0.28),
 		})
 	}
 	if tok.Dark {
-		return el.Style(s.Background(s.RGBA(20, 22, 28, 0.96)))
+		return el.Style(s.Background(tok.Surface.Alpha(0.96)))
 	}
 	return el.Style(s.Background(tok.Surface.Alpha(0.97)))
 }

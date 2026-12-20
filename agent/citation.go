@@ -110,51 +110,54 @@ func SummaryCard(tok tokens.Tokens, opts SummaryOptions) ui.Element {
 			}
 		})
 
-		limit := 3
-		if exp.Get() {
-			limit = 100
-		}
-		if len(opts.Items) < limit {
-			limit = len(opts.Items)
-		}
-		for i := 0; i < limit; i++ {
-			if i > 0 {
-				components.HairlineDivider()
+		ui.DynamicOn(exp.Get, func(isExpanded bool) {
+			limit := 3
+			if isExpanded {
+				limit = 100
 			}
-			it := opts.Items[i]
-			ui.Row().Style(
-				s.Width(s.Fill),
-				s.Align(s.Center),
-				s.Justify(s.SpaceBetween),
-				s.Padding(float32(tok.Spacing4), 0),
-				s.Gap(float32(tok.Spacing8)),
-			).Children(func() {
-				ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-					ui.Text(it.Label).Style(
-						s.FontSize(float32(tok.TextBody)),
-						s.TextColor(tok.Text),
-					)
-					if it.Detail != "" {
-						ui.Text(it.Detail).Style(
-							s.FontSize(float32(tok.TextMeta)),
-							s.TextColor(tok.TextMuted),
+			if len(opts.Items) < limit {
+				limit = len(opts.Items)
+			}
+			for i := 0; i < limit; i++ {
+				if i > 0 {
+					components.HairlineDivider()
+				}
+				it := opts.Items[i]
+				ui.Row().Style(
+					s.Width(s.Fill),
+					s.Align(s.Center),
+					s.Justify(s.SpaceBetween),
+					s.Padding(float32(tok.Spacing4), 0),
+					s.Gap(float32(tok.Spacing8)),
+				).Children(func() {
+					ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+						ui.Text(it.Label).Style(
+							s.FontSize(float32(tok.TextBody)),
+							s.TextColor(tok.Text),
 						)
+						if it.Detail != "" {
+							ui.Text(it.Detail).Style(
+								s.FontSize(float32(tok.TextMeta)),
+								s.TextColor(tok.TextMuted),
+							)
+						}
+					})
+					if opts.OnSelect != nil {
+						components.ButtonWith("Open", components.ButtonOptions{
+							Variant: components.ButtonGhost,
+						}).OnClick(func() { opts.OnSelect(it) })
 					}
 				})
-				if opts.OnSelect != nil {
-					components.ButtonWith("Open", components.ButtonOptions{
-						Variant: components.ButtonGhost,
-					}).OnClick(func() { opts.OnSelect(it) })
-				}
-			})
-		}
+			}
+		})
 
 		if len(opts.Items) > 3 {
-			lbl := fmt.Sprintf("Show all (%d)", len(opts.Items))
-			if exp.Get() {
-				lbl = "Show less"
-			}
-			components.ButtonWith(lbl, components.ButtonOptions{
+			components.ButtonWith(func() string {
+				if exp.Get() {
+					return "Show less"
+				}
+				return fmt.Sprintf("Show all (%d)", len(opts.Items))
+			}, components.ButtonOptions{
 				Variant: components.ButtonGhost,
 			}).OnClick(func() { exp.Set(!exp.Peek()) })
 		}

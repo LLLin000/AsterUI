@@ -1,6 +1,6 @@
 // Package motion provides AsterUI's 4-tier Oklab spring and ease motion tokens,
 // ReduceMotion-aware transition presets, and edge-fade / tactile interaction helpers
-// built natively on MyGo v1.0.0-beta.4.
+// built natively on MyGo v1.0.0-beta.14.
 package motion
 
 import (
@@ -453,6 +453,59 @@ func HeroFlyTransition(matchKey any) s.Attr {
 		ScaleContent: true,
 		Animation:    Effective(Hero),
 	})
+}
+
+// LiquidSurfaceTransition drives fluid Oklab spring interpolation across surface
+// colors, borders, shadow, opacity, and pose for Liquid Glass interactive surfaces.
+func LiquidSurfaceTransition() s.Attr {
+	if ReducedMotionEnabled() {
+		return ui.Animate(&ui.Transition{
+			Colors:    true,
+			Shadow:    true,
+			Opacity:   true,
+			Animation: Effective(MicroFade),
+		})
+	}
+	return ui.Animate(&ui.Transition{
+		Colors:    true,
+		Shadow:    true,
+		Opacity:   true,
+		Pose:      true,
+		Animation: PopSpring(5, 16),
+	})
+}
+
+// LiquidCapsuleTransition drives Apple Liquid Glass shared-element capsule morphing
+// across position, size, colors, and corner radius for a shared matchKey.
+func LiquidCapsuleTransition(matchKey string) s.Attr {
+	return ui.Animate(&ui.Transition{
+		Match:     matchKey,
+		Position:  true,
+		Size:      true,
+		Colors:    true,
+		Radius:    true,
+		Animation: Effective(PopSpring(5, 16)),
+	})
+}
+
+// LiquidPanelTransition drives fluid spring enter/exit transitions combining
+// scale, opacity, and height collapse for expandable Liquid Glass panels.
+func LiquidPanelTransition() s.Attr {
+	if ReducedMotionEnabled() {
+		return reducedFadeAttr(90*time.Millisecond, MicroFade)
+	}
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation:    PopSpring(3, 15),
+			Opacity:      true,
+			Pose:         true,
+			Height:       true,
+			ExitDuration: 120 * time.Millisecond,
+			ExitEase:     ui.EaseOut,
+		}),
+		s.Enter(s.Collapse(true), s.Opacity(0), s.Scale(0.97), s.Y(4)),
+		s.Exit(s.Collapse(true), s.Opacity(0), s.Scale(0.98), s.Y(2)),
+	)
 }
 
 // MobilePagePushTransition pushes full-screen mobile overlay views in from the

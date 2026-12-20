@@ -187,7 +187,11 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 	staticMode := opts.Static || p.ReduceMotion()
 	phase := 0.42
 	if !staticMode {
-		p.AnimationFrame()
+		if opts.State == OrbIdle {
+			p.AnimationFrameRate(30)
+		} else {
+			p.AnimationFrame()
+		}
 		sec := float64(p.Now().UnixNano()) / 1e9
 		speed := 0.85
 		switch opts.State {

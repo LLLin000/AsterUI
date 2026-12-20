@@ -40,7 +40,7 @@ func ChartThemeFor(tok tokens.Tokens) ChartTheme {
 
 // CurrentChartTheme returns the ChartTheme for the active window's tokens.
 func CurrentChartTheme() ChartTheme {
-	return ChartThemeFor(Tokens())
+	return ChartThemeFor(peekTokens())
 }
 
 // SeriesColor returns the i-th categorical series color, wrapping cleanly.
@@ -86,7 +86,7 @@ func ChartAxisLabel(_ chart.Side, t chart.Tick) {
 
 // ChartGridDraw draws subtle 1px hairline grid lines inside r for the given ticks.
 func ChartGridDraw(p *ui.Painter, r ui.Rect, xTicks, yTicks []chart.Tick) {
-	grid := Tokens().BorderSubtle
+	grid := tokens.GetTokens(p.Theme()).BorderSubtle
 	for _, tk := range yTicks {
 		y := chart.Y(r, tk.At)
 		p.Line(r.X, y, r.X+r.W, y, 1, grid)

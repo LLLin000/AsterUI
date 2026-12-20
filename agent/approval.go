@@ -8,6 +8,7 @@ import (
 	"github.com/LLLin000/AsterUI/tokens"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 // ModeLabBanner renders a subtle read-only shield banner when wet-lab ModeLab
@@ -76,7 +77,9 @@ func ApprovalCard(tok tokens.Tokens, spec ApprovalSpec, onApprove func(), onDecl
 			ModeLabBanner(tok)
 		}
 
-		if strings.TrimSpace(spec.DiffPreview) != "" {
+		if spec.OldText != "" || spec.NewText != "" {
+			renderEditorDiff(tok, spec.OldText, spec.NewText)
+		} else if strings.TrimSpace(spec.DiffPreview) != "" {
 			renderSemanticDiff(tok, spec.DiffPreview)
 		}
 
@@ -98,7 +101,46 @@ func ApprovalCard(tok tokens.Tokens, spec ApprovalSpec, onApprove func(), onDecl
 	})
 }
 
+func newUnifiedReadOnlyDiffState(tok tokens.Tokens, oldText, newText string) *editor.DiffState {
+	return &editor.DiffState{
+		Old:          editor.NewBuffer(oldText),
+		New:          editor.NewBuffer(newText),
+		Layout:       editor.DiffUnified,
+		Indicators:   editor.DiffClassic,
+		FitContent:   true,
+		Wrap:         true,
+		NoScrollbars: true,
+		Editable:     false,
+		Font: editor.Font{
+			Size: float32(tok.TextMeta),
+		},
+	}
+}
+
+func renderEditorDiffState(tok tokens.Tokens, state *editor.DiffState) {
+	ui.Box().Style(
+		s.Width(s.Fill),
+		s.Background(tok.CodeBg),
+		s.Radius(float32(tok.ControlRadius)),
+		s.BorderWidth(1),
+		s.BorderColor(tok.BorderSubtle),
+		s.Overflow(s.Clip),
+	).Children(func() {
+		editor.DiffView(state).Style(s.Width(s.Fill))
+	})
+}
+
+func renderEditorDiff(tok tokens.Tokens, oldText, newText string) {
+	renderEditorDiffState(tok, newUnifiedReadOnlyDiffState(tok, oldText, newText))
+}
+
 func renderSemanticDiff(tok tokens.Tokens, diff string) {
+	if patches, err := editor.ParsePatch(diff); err == nil && len(patches) > 0 && len(patches[0].Hunks) > 0 {
+		state := newUnifiedReadOnlyDiffState(tok, "", "")
+		state.SetPatch(patches[0])
+		renderEditorDiffState(tok, state)
+		return
+	}
 	lines := strings.Split(strings.TrimRight(diff, "\r\n"), "\n")
 	ui.Column().Style(
 		s.Width(s.Fill),

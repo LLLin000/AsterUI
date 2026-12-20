@@ -65,10 +65,12 @@ func AssistantTurn(tok tokens.Tokens, turn *TurnModel, opts TurnOptions) ui.Elem
 	).Children(func() {
 		orbPadTop := float32(tok.Spacing4) * 0.5
 		ui.Box().Style(s.Padding(orbPadTop, 0, 0, 0), s.NoShrink(true)).Children(func() {
-			AsterOrb(tok, OrbOptions{
-				Size:   24,
-				State:  turn.OrbState(),
-				Static: opts.StaticOrb,
+			ui.DynamicOn(turn.OrbState, func(st OrbState) {
+				AsterOrb(tok, OrbOptions{
+					Size:   24,
+					State:  st,
+					Static: opts.StaticOrb,
+				})
 			})
 		})
 
@@ -110,7 +112,9 @@ func AssistantTurn(tok tokens.Tokens, turn *TurnModel, opts TurnOptions) ui.Elem
 				return len(turn.Citations.Get()) > 0
 			})
 			ui.Show(hasCites, func() {
-				CitationBar(tok, turn.Citations.Get(), opts.OnOpenCitation)
+				ui.Dynamic(func() {
+					CitationBar(tok, turn.Citations.Get(), opts.OnOpenCitation)
+				})
 			})
 
 			hasErr := ui.NewMemo(func() bool {
@@ -134,18 +138,20 @@ func AssistantTurn(tok tokens.Tokens, turn *TurnModel, opts TurnOptions) ui.Elem
 				return turn.Approval.Get() != nil
 			})
 			ui.Show(hasApproval, func() {
-				if spec := turn.Approval.Get(); spec != nil {
-					sp := *spec
-					ApprovalCard(tok, sp, func() {
-						if opts.OnApprove != nil {
-							opts.OnApprove(sp)
-						}
-					}, func() {
-						if opts.OnDecline != nil {
-							opts.OnDecline(sp)
-						}
-					})
-				}
+				ui.Dynamic(func() {
+					if spec := turn.Approval.Get(); spec != nil {
+						sp := *spec
+						ApprovalCard(tok, sp, func() {
+							if opts.OnApprove != nil {
+								opts.OnApprove(sp)
+							}
+						}, func() {
+							if opts.OnDecline != nil {
+								opts.OnDecline(sp)
+							}
+						})
+					}
+				})
 			})
 		})
 	})

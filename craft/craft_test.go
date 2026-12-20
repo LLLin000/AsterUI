@@ -113,8 +113,8 @@ func TestSurfacesAndOpticalLightAndDark(t *testing.T) {
 			if !ok {
 				t.Fatal("missing icon-box")
 			}
-			if ib.W != 24 || ib.H != 24 {
-				t.Fatalf("IconBox size = %gx%g, want 24x24", ib.W, ib.H)
+			if ib.W != 20 || ib.H != 20 {
+				t.Fatalf("IconBox size = %gx%g, want 20x20", ib.W, ib.H)
 			}
 
 			if !tt.HasText("No Runs Yet") || !tt.HasText("Check incubation temperature") {

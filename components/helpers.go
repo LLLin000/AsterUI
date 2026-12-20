@@ -1,4 +1,4 @@
-// Package components provides AsterUI's native MyGo v1.0.0-beta.4 UI controls,
+// Package components provides AsterUI's native MyGo v1.0.0-beta.14 UI controls,
 // overlays, and data views styled with asterui/tokens, asterui/motion, and
 // asterui/icons/lucide.
 package components
@@ -43,6 +43,15 @@ func Tokens() tokens.Tokens {
 	return tokens.LightTokens()
 }
 
+// peekTokens reads the current window's Tokens without subscribing to theme
+// signal updates, for one-shot layout metrics during view construction.
+func peekTokens() tokens.Tokens {
+	if c := ui.Current(); c != nil {
+		return tokens.GetTokens(ui.Untrack(c.Theme))
+	}
+	return tokens.LightTokens()
+}
+
 // themeStyle binds a style builder to the current window theme so components
 // automatically re-style on light/dark switches while keeping state layers
 // (Hover, Pressed, Checked, Disabled) constant inside each evaluated bundle.
@@ -52,16 +61,16 @@ func themeStyle(fn func(tok tokens.Tokens) s.Attr) s.Attr {
 	})
 }
 
-// IconBox renders an SVG icon centered inside a fixed 24x24 optical alignment box
-// at IconMd (18px) size, optionally tinted with color.
+// IconBox renders an SVG icon centered inside a fixed IconBoxSize optical
+// alignment box at IconMd size, optionally tinted with color.
 func IconBox(icon *ui.SVG, color ...s.Color) ui.Element {
-	return IconBoxSized(icon, Tokens().IconMd, color...)
+	return IconBoxSized(icon, peekTokens().IconMd, color...)
 }
 
-// IconBoxSized renders an SVG icon at size px centered inside the IconBoxSize (24x24)
+// IconBoxSized renders an SVG icon at size px centered inside the IconBoxSize
 // optical alignment box, optionally tinted with color.
 func IconBoxSized(icon *ui.SVG, size int, color ...s.Color) ui.Element {
-	tok := Tokens()
+	tok := peekTokens()
 	box := ui.Box().BaseStyle(
 		s.Width(float32(tok.IconBoxSize)),
 		s.Height(float32(tok.IconBoxSize)),

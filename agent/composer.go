@@ -54,11 +54,15 @@ func EffortPicker(tok tokens.Tokens, effort *ui.Signal[EffortLevel]) ui.Element 
 			motion.TactilePress(),
 		).
 		Children(func() {
-			col := tok.Accent
-			if effort.Get() == EffortOff {
-				col = tok.TextMuted
-			}
-			components.IconBoxSized(lucide.Sparkles(), tok.IconSm, col)
+			ui.DynamicOn(func() bool {
+				return effort.Get() == EffortOff
+			}, func(isOff bool) {
+				col := tok.Accent
+				if isOff {
+					col = tok.TextMuted
+				}
+				components.IconBoxSized(lucide.Sparkles(), tok.IconSm, col)
+			})
 			ui.Text(func() string {
 				return effort.Get().Label()
 			}).Style(
@@ -163,12 +167,20 @@ func Composer(tok tokens.Tokens, opts ComposerOptions) ui.Element {
 			})
 		}
 
-		in := ui.TextInput(opts.Input).
+		in := ui.TextArea(opts.Input).
+			Lines(1, 6).
 			Placeholder(ph).
-			OnSubmit(send)
+			OnSubmit(send).
+			OnTextKey(func(k ui.TextKey) bool {
+				if k.Key == ui.KeyEnter && k.Mods == 0 {
+					send()
+					return true
+				}
+				return false
+			})
 		in.Style(
 			s.Width(s.Fill),
-			s.MinHeight(36),
+			s.MinHeight(float32(tok.InputHeight)),
 			s.Padding(float32(tok.Spacing4), float32(tok.Spacing4)),
 			s.Background(s.Transparent),
 			s.BorderWidth(0),
@@ -238,41 +250,43 @@ func renderAttachmentStrip(tok tokens.Tokens, opts ComposerOptions) {
 		s.Wrap(true),
 		s.Gap(float32(tok.Spacing4)),
 	).Children(func() {
-		for _, ch := range opts.Attachments.Get() {
-			chip := ch
-			ui.Row().Style(
-				s.Align(s.Center),
-				s.Gap(float32(tok.Spacing4)),
-				s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
-				s.Radius(float32(tok.PillRadius)),
-				s.Background(tok.ElementBg),
-			).Children(func() {
-				icon := lucide.FileText()
-				if chip.Kind == "image" {
-					icon = lucide.Image()
-				}
-				components.IconBoxSized(icon, tok.IconSm, tok.TextMuted)
-				ui.Text(chip.Name).Style(
-					s.FontSize(float32(tok.TextMeta)),
-					s.FontWeight(s.Medium),
-					s.TextColor(tok.Text),
-					s.SingleLine(true),
-				)
-				if opts.OnRemoveAttachment != nil {
-					btn := ui.ButtonBase().
-						Label("Remove " + chip.Name).
-						Style(
-							s.Padding(0, float32(tok.Spacing4)),
-							s.Background(s.Transparent),
-							s.Cursor(s.CursorPointer),
-						).
-						Children(func() {
-							components.IconBoxSized(lucide.X(), tok.IconSm, tok.TextMuted)
-						})
-					btn.OnClick(func() { opts.OnRemoveAttachment(chip.ID) })
-				}
-			})
-		}
+		ui.Dynamic(func() {
+			for _, ch := range opts.Attachments.Get() {
+				chip := ch
+				ui.Row().Style(
+					s.Align(s.Center),
+					s.Gap(float32(tok.Spacing4)),
+					s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
+					s.Radius(float32(tok.PillRadius)),
+					s.Background(tok.ElementBg),
+				).Children(func() {
+					icon := lucide.FileText()
+					if chip.Kind == "image" {
+						icon = lucide.Image()
+					}
+					components.IconBoxSized(icon, tok.IconSm, tok.TextMuted)
+					ui.Text(chip.Name).Style(
+						s.FontSize(float32(tok.TextMeta)),
+						s.FontWeight(s.Medium),
+						s.TextColor(tok.Text),
+						s.SingleLine(true),
+					)
+					if opts.OnRemoveAttachment != nil {
+						btn := ui.ButtonBase().
+							Label("Remove " + chip.Name).
+							Style(
+								s.Padding(0, float32(tok.Spacing4)),
+								s.Background(s.Transparent),
+								s.Cursor(s.CursorPointer),
+							).
+							Children(func() {
+								components.IconBoxSized(lucide.X(), tok.IconSm, tok.TextMuted)
+							})
+						btn.OnClick(func() { opts.OnRemoveAttachment(chip.ID) })
+					}
+				})
+			}
+		})
 	})
 }
 
@@ -287,15 +301,17 @@ func renderModelSwitcher(tok tokens.Tokens, opts ComposerOptions) {
 		}
 		return
 	}
-	activeLabel := opts.SelectedModel.Get()
-	for _, m := range opts.Models {
-		if m.ID == activeLabel && m.Label != "" {
-			activeLabel = m.Label
-			break
+	activeLabel := func() string {
+		lbl := opts.SelectedModel.Get()
+		for _, m := range opts.Models {
+			if m.ID == lbl && m.Label != "" {
+				return m.Label
+			}
 		}
-	}
-	if activeLabel == "" {
-		activeLabel = opts.Models[0].Label
+		if lbl == "" {
+			return opts.Models[0].Label
+		}
+		return lbl
 	}
 	btn := ui.ButtonBase().
 		Label("Switch model").
@@ -341,7 +357,6 @@ func renderModelSwitcher(tok tokens.Tokens, opts ComposerOptions) {
 }
 
 func renderModelPickerStrip(tok tokens.Tokens, opts ComposerOptions) {
-	cur := opts.SelectedModel.Get()
 	ui.Row().Style(
 		s.Width(s.Fill),
 		s.Wrap(true),
@@ -350,12 +365,8 @@ func renderModelPickerStrip(tok tokens.Tokens, opts ComposerOptions) {
 	).Children(func() {
 		for _, m := range opts.Models {
 			mod := m
-			active := mod.ID == cur
-			bg := tok.ElementBg
-			fg := tok.TextMuted
-			if active {
-				bg = tok.AccentSoftBg
-				fg = tok.Accent
+			isActive := func() bool {
+				return opts.SelectedModel.Get() == mod.ID
 			}
 			label := mod.Label
 			if label == "" {
@@ -369,7 +380,12 @@ func renderModelPickerStrip(tok tokens.Tokens, opts ComposerOptions) {
 					s.Gap(float32(tok.Spacing4)),
 					s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
 					s.Radius(float32(tok.PillRadius)),
-					s.Background(bg),
+					s.Background(func() s.Color {
+						if isActive() {
+							return tok.AccentSoftBg
+						}
+						return tok.ElementBg
+					}),
 					s.Hover(s.Background(tok.ElementHover)),
 					s.Cursor(s.CursorPointer),
 				).
@@ -377,7 +393,12 @@ func renderModelPickerStrip(tok tokens.Tokens, opts ComposerOptions) {
 					ui.Text(label).Style(
 						s.FontSize(float32(tok.TextMeta)),
 						s.FontWeight(s.Medium),
-						s.TextColor(fg),
+						s.TextColor(func() s.Color {
+							if isActive() {
+								return tok.Accent
+							}
+							return tok.TextMuted
+						}),
 						s.SingleLine(true),
 					)
 					if mod.SupportsVision {

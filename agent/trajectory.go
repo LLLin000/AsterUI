@@ -28,32 +28,41 @@ func Trajectory(
 		s.NoShrink(true),
 		s.Gap(float32(tok.Spacing4)),
 	).Children(func() {
-		acts := activities.Get()
-		var totalMs int64
-		running := 0
-		failed := 0
-		for _, a := range acts {
-			totalMs += a.DurationMs
-			if a.Status == StatusRunning {
-				running++
-			} else if a.Status == StatusFailed {
-				failed++
-			}
+		type trajectorySummary struct {
+			label   string
+			running int
+			failed  int
 		}
+		summary := ui.NewMemo(func() trajectorySummary {
+			acts := activities.Get()
+			var totalMs int64
+			running := 0
+			failed := 0
+			for _, a := range acts {
+				totalMs += a.DurationMs
+				if a.Status == StatusRunning {
+					running++
+				} else if a.Status == StatusFailed {
+					failed++
+				}
+			}
 
-		headerLabel := "Reasoning"
-		if len(acts) > 0 {
-			switch {
-			case running > 0:
-				headerLabel = fmt.Sprintf("Working · %d step(s)", len(acts))
-			case failed > 0:
-				headerLabel = fmt.Sprintf("Completed with %d error(s) · %d step(s)", failed, len(acts))
-			case totalMs > 0:
-				headerLabel = fmt.Sprintf("Completed · %d steps (%d ms)", len(acts), totalMs)
-			default:
-				headerLabel = fmt.Sprintf("Completed · %d step(s)", len(acts))
+			headerLabel := "Reasoning"
+			if len(acts) > 0 {
+				switch {
+				case running > 0:
+					headerLabel = fmt.Sprintf("Working · %d step(s)", len(acts))
+				case failed > 0:
+					headerLabel = fmt.Sprintf("Completed with %d error(s) · %d step(s)", failed, len(acts))
+				case totalMs > 0:
+					headerLabel = fmt.Sprintf("Completed · %d steps (%d ms)", len(acts), totalMs)
+				default:
+					headerLabel = fmt.Sprintf("Completed · %d step(s)", len(acts))
+				}
 			}
-		}
+			return trajectorySummary{label: headerLabel, running: running, failed: failed}
+		})
+		headerLabel := func() string { return summary.Get().label }
 
 		co := ui.CollapsibleBase(expanded)
 		co.Trigger.Label(headerLabel).Style(
@@ -67,26 +76,40 @@ func Trajectory(
 			s.Hover(s.Background(tok.ElementHover)),
 			s.Cursor(s.CursorPointer),
 		).Children(func() {
-			icon := lucide.Sparkles()
-			iconCol := tok.Accent
-			if running > 0 {
-				icon = lucide.Loader()
-			} else if failed > 0 {
-				icon = lucide.CircleAlert()
-				iconCol = tok.Danger
-			}
-			components.IconBoxSized(icon, tok.IconSm, iconCol)
+			ui.DynamicOn(func() uint8 {
+				sum := summary.Get()
+				if sum.running > 0 {
+					return 1
+				}
+				if sum.failed > 0 {
+					return 2
+				}
+				return 0
+			}, func(kind uint8) {
+				icon := lucide.Sparkles()
+				iconCol := tok.Accent
+				switch kind {
+				case 1:
+					icon = lucide.Loader()
+				case 2:
+					icon = lucide.CircleAlert()
+					iconCol = tok.Danger
+				}
+				components.IconBoxSized(icon, tok.IconSm, iconCol)
+			})
 			ui.Text(headerLabel).Style(
 				s.FontSize(float32(tok.TextMeta)),
 				s.FontWeight(s.Medium),
 				s.TextColor(tok.TextMuted),
 				s.SingleLine(true),
 			)
-			chev := lucide.ChevronRight()
-			if expanded.Get() {
-				chev = lucide.ChevronDown()
-			}
-			components.IconBoxSized(chev, tok.IconSm, tok.TextMuted)
+			ui.DynamicOn(expanded.Get, func(isExpanded bool) {
+				chev := lucide.ChevronRight()
+				if isExpanded {
+					chev = lucide.ChevronDown()
+				}
+				components.IconBoxSized(chev, tok.IconSm, tok.TextMuted)
+			})
 		})
 
 		ui.Show(expanded, func() {
@@ -105,16 +128,24 @@ func Trajectory(
 					s.Grow(1),
 					s.Gap(float32(tok.Spacing4)),
 				).Children(func() {
-					th := strings.TrimSpace(thinking.Get())
-					if th != "" && (mode == TranscriptDetailed || mode == TranscriptVerbose) {
-						ui.Text(th).Selectable().Style(
-							s.FontSize(float32(tok.TextMeta)),
-							s.TextColor(tok.TextMuted),
-						)
+					if mode == TranscriptDetailed || mode == TranscriptVerbose {
+						hasThinking := ui.NewMemo(func() bool {
+							return strings.TrimSpace(thinking.Get()) != ""
+						})
+						ui.Show(hasThinking, func() {
+							ui.Text(func() string {
+								return strings.TrimSpace(thinking.Get())
+							}).Selectable().Style(
+								s.FontSize(float32(tok.TextMeta)),
+								s.TextColor(tok.TextMuted),
+							)
+						})
 					}
-					for _, act := range acts {
-						renderTimelineRow(tok, act, mode == TranscriptVerbose)
-					}
+					ui.Dynamic(func() {
+						for _, act := range activities.Get() {
+							renderTimelineRow(tok, act, mode == TranscriptVerbose)
+						}
+					})
 				})
 			})
 		})

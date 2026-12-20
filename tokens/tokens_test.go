@@ -133,17 +133,51 @@ func TestStrict4pxGridAndDensity(t *testing.T) {
 		def.Spacing20 != 20 || def.Spacing24 != 24 || def.Spacing32 != 32 || def.Spacing48 != 48 {
 		t.Fatalf("unexpected default spacings: %+v", def)
 	}
-	if def.ControlRadius != 8 || def.PanelRadius != 14 || def.DialogRadius != 18 || def.PillRadius != 999 {
+	if def.ControlRadius != 6 || def.PanelRadius != 10 || def.DialogRadius != 14 || def.PillRadius != 999 {
 		t.Fatalf("unexpected radii: control=%d panel=%d dialog=%d pill=%d",
 			def.ControlRadius, def.PanelRadius, def.DialogRadius, def.PillRadius)
 	}
-	if def.TextPage != 26 || def.TextSection != 18 || def.TextBody != 15 || def.TextData != 14 || def.TextMeta != 13 {
-		t.Fatalf("unexpected typography scale: page=%d section=%d body=%d data=%d meta=%d",
-			def.TextPage, def.TextSection, def.TextBody, def.TextData, def.TextMeta)
+	if def.TextPage != 22 || def.TextSection != 15 || def.TextBody != 14 || def.TextProse != 15 || def.TextData != 13 || def.TextMeta != 12 {
+		t.Fatalf("unexpected typography scale: page=%d section=%d body=%d prose=%d data=%d meta=%d",
+			def.TextPage, def.TextSection, def.TextBody, def.TextProse, def.TextData, def.TextMeta)
 	}
-	if def.IconSm != 16 || def.IconMd != 18 || def.IconLg != 20 || def.IconBoxSize != 24 {
+	if def.IconSm != 14 || def.IconMd != 16 || def.IconLg != 18 || def.IconBoxSize != 20 {
 		t.Fatalf("unexpected icon sizes: sm=%d md=%d lg=%d box=%d",
 			def.IconSm, def.IconMd, def.IconLg, def.IconBoxSize)
+	}
+	if def.ButtonHeight != 28 || def.InputHeight != 28 || def.RowHeight != 28 {
+		t.Fatalf("unexpected default control heights: btn=%d inp=%d row=%d",
+			def.ButtonHeight, def.InputHeight, def.RowHeight)
+	}
+
+	comp := TokensForConfig(PresetPaper, DensityCompact, false, true, 1.0)
+	if comp.ButtonHeight != 24 || comp.InputHeight != 24 || comp.RowHeight != 24 {
+		t.Fatalf("unexpected compact control heights: btn=%d inp=%d row=%d",
+			comp.ButtonHeight, comp.InputHeight, comp.RowHeight)
+	}
+	comf := TokensForConfig(PresetPaper, DensityComfortable, false, true, 1.0)
+	if comf.ButtonHeight != 32 || comf.InputHeight != 32 || comf.RowHeight != 36 {
+		t.Fatalf("unexpected comfortable control heights: btn=%d inp=%d row=%d",
+			comf.ButtonHeight, comf.InputHeight, comf.RowHeight)
+	}
+
+	// Verify MyGo Theme base FontSize (13px TextData) and density-scaled Spacing (3/4/5).
+	for _, tc := range []struct {
+		density Density
+		wantSp  float32
+	}{
+		{DensityCompact, 3},
+		{DensityDefault, 4},
+		{DensityComfortable, 5},
+	} {
+		tok := TokensForConfig(PresetPaper, tc.density, false, true, 1.0)
+		th := applyTokensToTheme(tok)
+		if th.FontSize != float32(tok.TextData) {
+			t.Errorf("density=%s: Theme.FontSize=%g, want %g", tc.density, th.FontSize, float32(tok.TextData))
+		}
+		if th.Spacing != tc.wantSp {
+			t.Errorf("density=%s: Theme.Spacing=%g, want %g", tc.density, th.Spacing, tc.wantSp)
+		}
 	}
 }
 
@@ -158,8 +192,9 @@ func TestConcentricRadius(t *testing.T) {
 		t.Fatalf("min concentric radius: got %g, want 2", got)
 	}
 	tok := LightTokens()
-	if tok.InnerControlRadius(2) != 6 || tok.InnerPanelRadius(4) != 10 || tok.InnerDialogRadius(4) != 14 {
-		t.Fatal("unexpected Inner*Radius helpers")
+	if tok.InnerControlRadius(2) != 4 || tok.InnerPanelRadius(4) != 6 || tok.InnerDialogRadius(4) != 10 {
+		t.Fatalf("unexpected Inner*Radius helpers: control=%g panel=%g dialog=%g",
+			tok.InnerControlRadius(2), tok.InnerPanelRadius(4), tok.InnerDialogRadius(4))
 	}
 }
 
@@ -250,8 +285,12 @@ func TestCategoricalPaletteAndRamp(t *testing.T) {
 	}
 	lo := GradientRampColor(-1, false)
 	hi := GradientRampColor(2, false)
+	mid := GradientRampColor(0.5, false)
 	if lo == hi {
 		t.Fatal("GradientRampColor endpoints should differ")
+	}
+	if wantMid := s.Hex("#dbeafe").MixOklab(s.Hex("#1d4ed8"), 0.5); mid != wantMid {
+		t.Fatalf("GradientRampColor(0.5, false) = %+v, want Oklab midpoint %+v", mid, wantMid)
 	}
 }
 
@@ -269,17 +308,25 @@ func TestWindowThemeAndSurfacesInTester(t *testing.T) {
 				ui.Box().Label("well").Style(RecessedWellStyle(tok), s.Width(120), s.Height(32))
 				ApplyChromeGlass(ui.Row().Label("chrome").Style(s.Width(120), s.Height(32)), tok, false)
 				ApplyCapsuleGlass(ui.Row().Label("capsule").Style(s.Radius(float32(tok.PillRadius)), s.Width(120), s.Height(32)), tok, true)
+				ApplyLiquidGroup(ui.Row().Label("liqgroup").Style(s.Radius(float32(tok.PillRadius)), s.Width(120), s.Height(32)), tok)
+				grp := NewLiquidGroup(tok)
+				grp.Label("glassgroup").Style(s.Gap(6)).Children(func() {
+					grp.Pane(ui.Box().Label("pane1").Style(s.Width(48), s.Height(28)))
+					grp.Pane(ui.Box().Label("pane2").Style(s.Width(48), s.Height(28)))
+				})
+				ApplyScrollEdgeGlass(ui.Box().Label("scrolledge").Style(s.Width(120), s.Height(24)), tok, ScrollEdgeTopSoft)
+				ApplyLiquidCard(ui.Box().Label("liqcard").Style(s.Width(120), s.Height(36)), tok)
 				ApplyPanelGlass(ui.Column().Label("panel").Style(s.Width(120), s.Height(32)), tok, 0.5)
 				ApplyAccentGlass(ui.ButtonBase().Label("cta").Style(s.Width(80), s.Height(float32(tok.ButtonHeight))), tok, true)
 			})
-		}, 400, 400, ui.TesterOptions{
+		}, 400, 600, ui.TesterOptions{
 			Dark: dark,
 			Preferences: ui.Preferences{
 				HighContrast: true,
 				TextScale:    1.25,
 			},
 		})
-		for _, label := range []string{"surface", "elevated", "well", "chrome", "capsule", "panel", "cta"} {
+		for _, label := range []string{"surface", "elevated", "well", "chrome", "capsule", "liqgroup", "glassgroup", "pane1", "pane2", "scrolledge", "liqcard", "panel", "cta"} {
 			if _, ok := tt.Find(label); !ok {
 				t.Errorf("dark=%t: element %q not found", dark, label)
 			}

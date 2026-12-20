@@ -132,6 +132,8 @@ type ApprovalSpec struct {
 	URI          string
 	ExpectedHash string
 	DiffPreview  string
+	OldText      string
+	NewText      string
 	ModeLab      bool
 }
 

@@ -10,7 +10,7 @@ import (
 
 // List builds a virtualized vertical list styled with AsterUI row metrics and selection colors.
 func List[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, row func(item T, r ui.ListRow)) *ui.ListElement[T, K] {
-	tok := Tokens()
+	tok := peekTokens()
 	l := ui.List(items, key, row).
 		RowHeight(float32(tok.RowHeight)).
 		SelectionColor(ldSelectedRow).
@@ -30,7 +30,7 @@ func List[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, row fu
 
 // Table builds a virtualized data table with subtle hairline row dividers and zebra striping.
 func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, columns []ui.TableColumn, cell func(item T, col int)) *ui.TableElement[T, K] {
-	tok := Tokens()
+	tok := peekTokens()
 	tb := ui.Table(items, key, columns, cell).
 		RowHeight(float32(tok.RowHeight)).
 		CellsStyle(ui.CellsStyle{
@@ -67,7 +67,7 @@ func Table[T any, K comparable, V ui.ListValue[T]](items V, key func(T) K, colum
 
 // Tree builds a hierarchical expandable tree backed by ui.TreeBase.
 func Tree[T any, K comparable, V ui.ListValue[T]](roots V, key func(T) K, children func(T) []T, row func(item T, r ui.TreeRow)) *ui.TreeElement[T, K] {
-	tok := Tokens()
+	tok := peekTokens()
 	tr := ui.TreeBase(roots, key, children, func(item T, r ui.TreeRow) {
 		indent := float32(r.Depth())*float32(tok.Spacing16) + float32(tok.Spacing8)
 		ui.Row().Style(
@@ -245,7 +245,7 @@ func SettingsRow(title string, control func(), opts ...SettingsRowOptions) ui.El
 			}),
 		).Children(func() {
 			if opt.Icon != nil {
-				IconBox(opt.Icon, Tokens().TextMuted)
+				IconBox(opt.Icon, s.Palette.TextMuted)
 			}
 			ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
 				ui.Text(title).Style(themeStyle(func(tok tokens.Tokens) s.Attr {

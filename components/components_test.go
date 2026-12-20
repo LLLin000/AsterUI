@@ -671,3 +671,55 @@ func TestBadgeOpticalCenterAndTabsSegmentedDarkMode(t *testing.T) {
 		t.Fatal("nil image in dark mode")
 	}
 }
+
+func TestNativeWidgetsWrappers(t *testing.T) {
+	openFind := ui.NewSignal(true)
+	query := ui.NewSignal("cd31")
+	match := ui.NewSignal(0)
+	dt := ui.NewSignal(time.Date(2026, 6, 15, 9, 30, 0, 0, time.UTC))
+	ks := ui.NewSignal(ui.KeyShortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyK})
+	title := ui.NewSignal("Protocol A")
+	committed := ""
+	level := ui.NewSignal(0.72)
+
+	tt := ui.NewTester(func() {
+		tokens.Apply(ui.Current())
+		ui.Column().Style(s.Padding(12), s.Gap(8), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			FindBar(openFind, query, func() int { return 3 }, match)
+			Toolbar("Format", func() {
+				Button("Bold", ButtonGhost)
+				Button("Italic", ButtonGhost)
+			})
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				DateInput(dt).Label("Start date")
+				TimeInput(dt).Label("Start time")
+				ShortcutRecorder(ks).Label("Command palette")
+			})
+			EditableText(title, func(v string) { committed = v })
+			Meter(level, 0, 1, &ui.MeterLevels{Warning: 0.7, Critical: 0.9}).Label("Quota")
+			ProgressBar(level).Label("Upload")
+			TooltipTruncated(ui.Text("Very long laboratory protocol title that truncates cleanly").Style(s.Width(100), s.MaxLines(1)))
+		})
+	}, 640, 420)
+
+	assertNoUntracked(t, tt)
+	tt.Frame()
+	if !tt.HasText("Protocol A") {
+		t.Fatalf("expected EditableText content, got %v", tt.Texts())
+	}
+	if !tt.HasText("Bold") || !tt.HasText("Italic") {
+		t.Fatalf("expected Toolbar buttons, got %v", tt.Texts())
+	}
+	if _, ok := tt.Find("Quota"); !ok {
+		t.Fatal("missing Meter element")
+	}
+	if _, ok := tt.Find("Upload"); !ok {
+		t.Fatal("missing ProgressBar element")
+	}
+	if committed != "" {
+		t.Fatalf("unexpected premature commit %q", committed)
+	}
+	if tt.Image() == nil {
+		t.Fatal("nil rendered image for native widgets")
+	}
+}

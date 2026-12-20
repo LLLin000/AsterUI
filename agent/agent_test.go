@@ -149,3 +149,76 @@ func TestComposerModelSwitcherAndAttachments(t *testing.T) {
 		t.Fatalf("removed=%q, want a1", removed)
 	}
 }
+
+func TestComposerTextAreaEnterAndShiftEnter(t *testing.T) {
+	in := ui.NewSignal("")
+	streaming := ui.NewSignal(false)
+	var sent []string
+
+	tt := ui.NewTester(func() {
+		tok := tokens.LightTokens()
+		Composer(tok, ComposerOptions{
+			Input:     in,
+			Streaming: streaming,
+			OnSend:    func(s string) { sent = append(sent, s) },
+		})
+	}, 640, 220)
+	tt.Frame()
+
+	// Focus the TextArea via Tab and type line 1.
+	tt.Key(0, ui.KeyTab)
+	tt.Type("Line 1")
+	// Shift+Enter inserts a newline instead of submitting.
+	tt.Key(ui.Shift, ui.KeyEnter)
+	tt.Type("Line 2")
+	if len(sent) != 0 {
+		t.Fatalf("Shift+Enter should not submit, got sent=%v", sent)
+	}
+	if in.Peek() != "Line 1\nLine 2" {
+		t.Fatalf("Shift+Enter should insert newline, got %q", in.Peek())
+	}
+
+	// Plain Enter submits and clears the draft.
+	tt.Key(0, ui.KeyEnter)
+	if len(sent) != 1 || sent[0] != "Line 1\nLine 2" {
+		t.Fatalf("Enter should submit multi-line draft, got sent=%v", sent)
+	}
+	if in.Peek() != "" {
+		t.Fatalf("expected input cleared after submit, got %q", in.Peek())
+	}
+}
+
+func TestApprovalCardEditorDiffAndFallback(t *testing.T) {
+	tt := ui.NewTester(func() {
+		tok := tokens.LightTokens()
+		ui.Column().Children(func() {
+			ApprovalCard(tok, ApprovalSpec{
+				URI:          "protocol://p1",
+				ExpectedHash: "abcdef123456",
+				OldText:      "dose: 10 uM\nincubate: 20 min\n",
+				NewText:      "dose: 20 uM\nincubate: 20 min\n",
+			}, func() {}, func() {})
+			ApprovalCard(tok, ApprovalSpec{
+				URI:         "protocol://p2",
+				DiffPreview: "- old reagent\n+ new reagent",
+			}, func() {}, func() {})
+		})
+	}, 600, 480)
+	tt.Frame()
+	if tt.Image() == nil {
+		t.Fatal("expected non-nil rendered image for ApprovalCard diffs")
+	}
+	if !tt.HasText("- old reagent") || !tt.HasText("+ new reagent") {
+		t.Fatalf("expected bullet diff fallback text, got %v", tt.Texts())
+	}
+}
+
+func TestAsterOrbIdleThrottledLiveFrame(t *testing.T) {
+	tt := ui.NewTester(func() {
+		AsterOrb(tokens.LightTokens(), OrbOptions{Size: 48, State: OrbIdle})
+	}, 100, 100)
+	tt.Advance(100 * time.Millisecond)
+	if tt.Image() == nil {
+		t.Fatal("expected non-nil rendered image for live idle AsterOrb")
+	}
+}

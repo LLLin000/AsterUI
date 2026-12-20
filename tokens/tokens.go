@@ -1,7 +1,7 @@
 // Package tokens defines AsterUI's 90/10 monochrome paper design system:
 // color tokens, strict 4px spacing grid, density tiers, four corner radii,
 // typography scale, even icon sizes, scientific categorical palettes, and
-// ui.Theme builders for MyGo v1.0.0-beta.4.
+// ui.Theme builders for MyGo v1.0.0-beta.14.
 package tokens
 
 import (
@@ -258,14 +258,15 @@ type Tokens struct {
 	Spacing32 int
 	Spacing48 int
 
-	// Typography scale
+	// Typography scale (Obsidian Pro Desktop Precision Scale)
 	TextPage    int
 	TextSection int
 	TextBody    int
+	TextProse   int
 	TextData    int
 	TextMeta    int
 
-	// Even icon sizes + 24px optical alignment box
+	// Even icon sizes + 20px optical alignment box
 	IconSm      int
 	IconMd      int
 	IconLg      int
@@ -388,16 +389,16 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 	}
 
 	sp8, sp12, sp16, sp20, sp24, sp32, sp48 := 8, 12, 16, 20, 24, 32, 48
-	btnH, inpH, rowH := 32, 32, 36
+	btnH, inpH, rowH := 28, 28, 28
 	spaceUnit := float32(4.0) * scale
 	switch d {
 	case DensityCompact:
 		sp8, sp12, sp16, sp20, sp24, sp32, sp48 = 4, 8, 12, 16, 20, 24, 40
-		btnH, inpH, rowH = 28, 28, 32
+		btnH, inpH, rowH = 24, 24, 24
 		spaceUnit = float32(3.0) * scale
 	case DensityComfortable:
 		sp8, sp12, sp16, sp20, sp24, sp32, sp48 = 12, 16, 20, 24, 28, 36, 56
-		btnH, inpH, rowH = 36, 36, 40
+		btnH, inpH, rowH = 32, 32, 34
 		spaceUnit = float32(5.0) * scale
 	}
 
@@ -414,21 +415,22 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 		Spacing24:     scaleGridToken(sp24, scale, 16),
 		Spacing32:     scaleGridToken(sp32, scale, 24),
 		Spacing48:     scaleGridToken(sp48, scale, 36),
-		TextPage:      scaleToken(26, scale, 20),
-		TextSection:   scaleToken(18, scale, 15),
-		TextBody:      scaleToken(15, scale, 13),
-		TextData:      scaleToken(14, scale, 12),
-		TextMeta:      scaleToken(13, scale, 11),
-		IconSm:        scaleEvenToken(16, scale, 14),
-		IconMd:        scaleEvenToken(18, scale, 16),
-		IconLg:        scaleEvenToken(20, scale, 18),
-		IconBoxSize:   scaleGridToken(24, scale, 24),
-		ButtonHeight:  scaleGridToken(btnH, scale, 28),
-		InputHeight:   scaleGridToken(inpH, scale, 28),
-		RowHeight:     scaleGridToken(rowH, scale, 28),
-		ControlRadius: 8,
-		PanelRadius:   14,
-		DialogRadius:  18,
+		TextPage:      scaleToken(22, scale, 18),
+		TextSection:   scaleToken(15, scale, 13),
+		TextBody:      scaleToken(14, scale, 12),
+		TextProse:     scaleToken(15, scale, 13),
+		TextData:      scaleToken(13, scale, 11),
+		TextMeta:      scaleToken(12, scale, 10),
+		IconSm:        scaleEvenToken(14, scale, 12),
+		IconMd:        scaleEvenToken(16, scale, 14),
+		IconLg:        scaleEvenToken(18, scale, 16),
+		IconBoxSize:   scaleGridToken(20, scale, 20),
+		ButtonHeight:  scaleGridToken(btnH, scale, 24),
+		InputHeight:   scaleGridToken(inpH, scale, 24),
+		RowHeight:     scaleGridToken(rowH, scale, 24),
+		ControlRadius: 6,
+		PanelRadius:   10,
+		DialogRadius:  14,
 		PillRadius:    999,
 		spaceUnit:     spaceUnit,
 	}
@@ -678,24 +680,31 @@ func applyTokensToTheme(c Tokens) *ui.Theme {
 	t.FocusRingWidth = 2
 	t.FocusRingOffset = 1
 	t.Radius = float32(c.ControlRadius)
-	if c.TextBody > 0 {
-		t.FontSize = float32(c.TextBody)
+	if c.TextData > 0 {
+		t.FontSize = float32(c.TextData)
 	}
-	t.Spacing = 4
+	switch c.Density {
+	case DensityCompact:
+		t.Spacing = 3
+	case DensityComfortable:
+		t.Spacing = 5
+	default:
+		t.Spacing = 4
+	}
 	return t
 }
 
 // WindowTheme builds a *ui.Theme aligned with the host context's appearance,
 // OS text scale, and high-contrast preference without double-scaling.
 func WindowTheme(c *ui.Context) *ui.Theme {
-	p := c.Preferences()
+	p := ui.Untrack(c.Preferences)
 	if p.TextScale > 0 {
 		SetSystemTextScale(p.TextScale)
 	} else {
 		SetSystemTextScale(1.0)
 	}
 	dark := false
-	if cur := c.Theme(); cur != nil {
+	if cur := ui.Untrack(c.Theme); cur != nil {
 		dark = cur.Dark
 	}
 	t := Theme(dark)
@@ -762,8 +771,8 @@ func CategoricalColor(key string, dark bool) s.Color {
 	return palette[idx]
 }
 
-// GradientRampColor returns a monotonic sequential color along [0, 1]
-// (used by concentration / numeric factor heatmaps).
+// GradientRampColor returns a perceptually uniform monotonic sequential color
+// along [0, 1] in Oklab space (used by concentration / numeric factor heatmaps).
 func GradientRampColor(tNorm float64, dark bool) s.Color {
 	if tNorm < 0 {
 		tNorm = 0
@@ -772,7 +781,7 @@ func GradientRampColor(tNorm float64, dark bool) s.Color {
 		tNorm = 1
 	}
 	if dark {
-		return s.Hex("#1e293b").Mix(s.Hex("#60a5fa"), float32(tNorm))
+		return s.Hex("#1e293b").MixOklab(s.Hex("#60a5fa"), float32(tNorm))
 	}
-	return s.Hex("#dbeafe").Mix(s.Hex("#1d4ed8"), float32(tNorm))
+	return s.Hex("#dbeafe").MixOklab(s.Hex("#1d4ed8"), float32(tNorm))
 }

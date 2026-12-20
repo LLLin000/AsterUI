@@ -135,22 +135,28 @@ func ButtonWith[V ui.StringValue](label V, opts ButtonOptions) ui.Element {
 	)
 	el.Children(func() {
 		if opts.LeadingIcon != nil {
-			IconBoxSized(opts.LeadingIcon, Tokens().IconSm)
+			IconBoxSized(opts.LeadingIcon, peekTokens().IconSm)
 		}
 		ui.Text(label).Style(s.SingleLine(true))
 		if opts.TrailingIcon != nil {
-			IconBoxSized(opts.TrailingIcon, Tokens().IconSm)
+			IconBoxSized(opts.TrailingIcon, peekTokens().IconSm)
 		}
 	})
 	return el
 }
 
 // IconButton builds a square icon-only button with an accessible Label, defaulting to ButtonGhost.
+// Compact 24-28px desktop icon buttons automatically receive a 4px HitSlop so
+// controls stay Obsidian-sharp visually while remaining effortless to click.
 func IconButton(icon *ui.SVG, label string, variant ...ButtonVariant) ui.Element {
 	v := firstOr(variant, ButtonGhost)
 	el := ui.ButtonBase().Label(label).Style(
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			sz := float32(tok.ButtonHeight)
+			slop := s.Of()
+			if tok.ButtonHeight <= 28 {
+				slop = s.HitSlop(4)
+			}
 			return s.Of(
 				buttonBaseMetrics(tok),
 				s.Width(sz),
@@ -158,11 +164,12 @@ func IconButton(icon *ui.SVG, label string, variant ...ButtonVariant) ui.Element
 				s.MinHeight(sz),
 				buttonVariantStyle(tok, v),
 				s.Padding(0),
+				slop,
 			)
 		}),
 	)
 	el.Children(func() {
-		IconBoxSized(icon, Tokens().IconMd)
+		IconBoxSized(icon, peekTokens().IconMd)
 	})
 	return el
 }
