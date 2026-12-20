@@ -177,6 +177,74 @@ type SelectOption[T comparable] struct {
 	Disabled bool
 }
 
+func attachSelectPopup[T comparable](sel *ui.SelectParts[T], selected *ui.Signal[T], options []SelectOption[T], place ui.Placement) {
+	sel.Popup(func(panel ui.Element) {
+		panel.Style(
+			motion.AnchoredPopoverTransition(),
+			s.MaxHeight(320),
+			s.Overflow(s.Scroll),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				shadow := s.Shadow(
+					s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
+					s.BoxShadow{Y: 8, Blur: 26, Color: tok.ShadowAmbient},
+				)
+				if tok.Dark {
+					shadow = s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Color: tok.ShadowColor})
+				}
+				return s.Of(
+					s.Background(tok.Surface),
+					tokens.TopLitBorder(tok, 1),
+					s.Radius(float32(tok.PanelRadius)),
+					s.Padding(float32(tok.Spacing4)),
+					s.Gap(2),
+					shadow,
+				)
+			}),
+		)
+		for _, opt := range options {
+			o := opt
+			item := sel.Item(o.Value).Label(o.Label).Style(
+				s.Direction(s.Horizontal),
+				s.Align(s.Center),
+				s.Justify(s.SpaceBetween),
+				s.Cursor(s.CursorPointer),
+				s.NoShrink(true),
+				themeStyle(func(tok tokens.Tokens) s.Attr {
+					return s.Of(
+						s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
+						s.Radius(tok.InnerPanelRadius(tok.Spacing4)),
+						s.FontSize(float32(tok.TextData)),
+						s.TextColor(tok.Text),
+						s.Gap(float32(tok.Spacing8)),
+						s.Hover(s.Background(tok.ElementHover)),
+						s.Pressed(s.Background(tok.ElementActive)),
+						s.Focused(s.Background(tok.ElementHover)),
+						s.Checked(s.Background(tok.SelectedRow), s.FontWeight(s.Medium)),
+						s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
+					)
+				}),
+			)
+			if o.Disabled {
+				item.Disabled(true)
+			}
+			item.Children(func() {
+				ui.Text(o.Label).Style(s.SingleLine(true))
+				ui.Show(func() bool { return selected.Get() == o.Value }, func() {
+					ui.Icon(lucide.Check()).Style(
+						themeStyle(func(tok tokens.Tokens) s.Attr {
+							return s.Of(
+								s.Width(float32(tok.IconSm)),
+								s.Height(float32(tok.IconSm)),
+								s.TextColor(tok.Accent),
+							)
+						}),
+					)
+				})
+			})
+		}
+	}, place)
+}
+
 // Select builds a dropdown select control backed by ui.SelectBase.
 func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], label ...string) ui.Element {
 	sel := ui.SelectBase(selected)
@@ -248,70 +316,108 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 		})
 	})
 
-	sel.Popup(func(panel ui.Element) {
-		panel.Style(
-			motion.AnchoredPopoverTransition(),
+	attachSelectPopup(sel, selected, options, ui.Placement{Side: ui.SideBottom, Offset: 4, MatchWidth: true})
+
+	return sel.Trigger
+}
+
+// SelectQuiet builds a calm borderless inline select trigger that opens the same
+// elevated, top-lit popup menu as Select.
+func SelectQuiet[T comparable](selected *ui.Signal[T], options []SelectOption[T], label ...string) ui.Element {
+	sel := ui.SelectBase(selected)
+	labelFor := func(v T) string {
+		for _, opt := range options {
+			if opt.Value == v {
+				return opt.Label
+			}
+		}
+		return ""
+	}
+
+	sel.Trigger.BaseStyle(
+		s.Direction(s.Horizontal),
+		s.Align(s.Center),
+		s.AlignSelf(s.Center),
+		s.Justify(s.SpaceBetween),
+		s.Cursor(s.CursorPointer),
+		s.NoShrink(true),
+	).Style(
+		motion.TactilePress(),
+		ui.Animate(&ui.Transition{Animation: motion.Effective(motion.MicroFade), Colors: true}),
+		themeStyle(func(tok tokens.Tokens) s.Attr {
+			bg := s.Transparent
+			if sel.Open() {
+				bg = tok.Text.Alpha(0.05)
+			}
+			return s.Of(
+				s.Background(bg),
+				s.BorderWidth(0),
+				s.Radius(float32(tok.ControlRadius)),
+				s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
+				s.Gap(float32(tok.Spacing4)),
+				s.FontSize(float32(tok.TextData)),
+				s.TextColor(tok.Text),
+				s.Hover(s.Background(tok.Text.Alpha(0.05))),
+				s.Focused(s.Background(tok.Text.Alpha(0.05))),
+				s.FocusVisible(s.Background(tok.Text.Alpha(0.05))),
+				s.Pressed(s.Background(tok.Text.Alpha(0.08))),
+				s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
+			)
+		}),
+	)
+	if len(label) > 0 && label[0] != "" {
+		sel.Trigger.Label(label[0])
+	}
+
+	sel.Trigger.Children(func() {
+		ui.Text(func() string {
+			lbl := labelFor(selected.Get())
+			if lbl == "" {
+				return "请选择…"
+			}
+			return lbl
+		}).Style(
+			s.SingleLine(true),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
-				shadow := s.Shadow(
-					s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
-					s.BoxShadow{Y: 8, Blur: 26, Color: tok.ShadowAmbient},
-				)
-				if tok.Dark {
-					shadow = s.Shadow(s.BoxShadow{Y: 10, Blur: 30, Color: tok.ShadowColor})
+				color := tok.Text
+				if labelFor(selected.Get()) == "" {
+					color = tok.TextPlaceholder
 				}
 				return s.Of(
-					s.Background(tok.Surface),
-					tokens.TopLitBorder(tok, 1),
-					s.Radius(float32(tok.PanelRadius)),
-					s.Padding(float32(tok.Spacing4)),
-					s.Gap(2),
-					shadow,
+					s.FontSize(float32(tok.TextData)),
+					s.TextColor(color),
 				)
 			}),
 		)
-		for _, opt := range options {
-			o := opt
-			item := sel.Item(o.Value).Label(o.Label).Style(
-				s.Direction(s.Horizontal),
-				s.Align(s.Center),
-				s.Justify(s.SpaceBetween),
-				s.Cursor(s.CursorPointer),
-				themeStyle(func(tok tokens.Tokens) s.Attr {
-					return s.Of(
-						s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
-						s.Radius(tok.InnerPanelRadius(tok.Spacing4)),
-						s.FontSize(float32(tok.TextData)),
-						s.TextColor(tok.Text),
-						s.Gap(float32(tok.Spacing8)),
-						s.Hover(s.Background(tok.ElementHover)),
-						s.Pressed(s.Background(tok.ElementActive)),
-						s.Focused(s.Background(tok.ElementHover)),
-						s.Checked(s.Background(tok.SelectedRow), s.FontWeight(s.Medium)),
-						s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
-					)
-				}),
-			)
-			if o.Disabled {
-				item.Disabled(true)
-			}
-			item.Children(func() {
-				ui.Text(o.Label).Style(s.SingleLine(true))
-				ui.Show(func() bool { return selected.Get() == o.Value }, func() {
-					ui.Icon(lucide.Check()).Style(
-						themeStyle(func(tok tokens.Tokens) s.Attr {
-							return s.Of(
-								s.Width(float32(tok.IconSm)),
-								s.Height(float32(tok.IconSm)),
-								s.TextColor(tok.Accent),
-							)
-						}),
-					)
-				})
-			})
-		}
-	}, ui.Placement{Side: ui.SideBottom, Offset: 4, MatchWidth: true})
+		ui.Box().Style(
+			s.Align(s.Center),
+			s.Justify(s.Center),
+			s.NoShrink(true),
+			ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Snappy), Pose: true}),
+			s.When(sel.Open, s.Rotate(180)),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				sz := float32(tok.IconSm)
+				return s.Of(s.Width(sz), s.Height(sz))
+			}),
+		).Children(func() {
+			ui.Icon(lucide.ChevronDown()).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Width(float32(tok.IconSm)),
+					s.Height(float32(tok.IconSm)),
+					s.TextColor(tok.TextMuted),
+				)
+			}))
+		})
+	})
+
+	attachSelectPopup(sel, selected, options, ui.Placement{Side: ui.SideBottom, Offset: 4})
 
 	return sel.Trigger
+}
+
+// SelectQuietString is a convenience wrapper around SelectQuiet for string SelectOptions.
+func SelectQuietString(selected *ui.Signal[string], options []SelectOption[string], label ...string) ui.Element {
+	return SelectQuiet(selected, options, label...)
 }
 
 // SelectString is a convenience wrapper around Select for string slices.
