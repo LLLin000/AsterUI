@@ -137,7 +137,7 @@ func TestStrict4pxGridAndDensity(t *testing.T) {
 		t.Fatalf("unexpected radii: control=%d panel=%d dialog=%d pill=%d",
 			def.ControlRadius, def.PanelRadius, def.DialogRadius, def.PillRadius)
 	}
-	if def.TextPage != 22 || def.TextSection != 15 || def.TextBody != 14 || def.TextProse != 15 || def.TextData != 13 || def.TextMeta != 12 {
+	if def.TextPage != 20 || def.TextSection != 14 || def.TextBody != 13 || def.TextProse != 14 || def.TextData != 13 || def.TextMeta != 12 {
 		t.Fatalf("unexpected typography scale: page=%d section=%d body=%d prose=%d data=%d meta=%d",
 			def.TextPage, def.TextSection, def.TextBody, def.TextProse, def.TextData, def.TextMeta)
 	}

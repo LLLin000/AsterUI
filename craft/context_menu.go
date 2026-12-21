@@ -270,10 +270,20 @@ func populateUIMenu(tok tokens.Tokens, um *ui.Menu, entries []menuEntry) {
 							}),
 						)
 						ui.Text(label).Style(
+							s.FontSize(float32(tok.TextData)),
 							s.SingleLine(true),
 							s.Ellipsis("…"),
 						)
 					})
+				})
+			} else {
+				label := it.label
+				uiItem.Content(func(ui.MenuItemContent) {
+					ui.Text(label).Style(
+						s.FontSize(float32(tok.TextData)),
+						s.SingleLine(true),
+						s.Ellipsis("…"),
+					)
 				})
 			}
 		}
