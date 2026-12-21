@@ -91,7 +91,7 @@ func DialogWith(open *ui.Signal[bool], opts DialogOptions, content func()) {
 					}
 				})
 				if opts.ShowClose {
-					IconButton(lucide.X(), "Close", ButtonGhost).OnClick(func() { open.Set(false) })
+					IconButton(lucide.X(), "关闭", ButtonGhost).OnClick(func() { open.Set(false) })
 				}
 			})
 		}
@@ -320,7 +320,7 @@ func Toasts() {
 			})
 		}
 
-		t.CloseButton().Label("Dismiss").Style(
+		t.CloseButton().Label("关闭").Style(
 			motion.TactilePress(),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				return s.Of(

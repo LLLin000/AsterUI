@@ -185,7 +185,7 @@ const (
 	BadgeDanger
 )
 
-// Badge builds a compact pill badge with semantic token colors and optical
+// Badge builds a compact crisp badge with semantic token colors and optical
 // vertical centering in horizontal bars.
 func Badge[V ui.StringValue](text V, variant ...BadgeVariant) ui.Element {
 	v := firstOr(variant, BadgeNeutral)
@@ -210,9 +210,9 @@ func Badge[V ui.StringValue](text V, variant ...BadgeVariant) ui.Element {
 				bg, fg = tok.Danger.Alpha(0.11), tok.Danger
 			}
 			return s.Of(
-				s.MinHeight(float32(tok.Spacing24)),
-				s.Padding(0, float32(tok.Spacing8)),
-				s.Radius(float32(tok.PillRadius)),
+				s.MinHeight(float32(tok.Spacing20)),
+				s.Padding(float32(tok.Spacing4)*0.5, float32(tok.Spacing8)),
+				s.Radius(float32(tok.ControlRadius)),
 				s.Background(bg),
 				s.TextColor(fg),
 				s.BorderWidth(0),

@@ -296,7 +296,7 @@ func TestOverlaysAndToasts(t *testing.T) {
 	if !tt.HasText("Dialog body") {
 		t.Fatal("dialog body not visible")
 	}
-	if err := tt.Click("Close"); err != nil {
+	if err := tt.Click("关闭"); err != nil {
 		t.Fatalf("close dialog: %v", err)
 	}
 	tt.Advance(200 * time.Millisecond)
@@ -348,7 +348,7 @@ func TestOverlaysAndToasts(t *testing.T) {
 	if !tt.HasText("Saved") || !tt.HasText("Changes written") {
 		t.Fatal("toast text not visible")
 	}
-	if err := tt.Click("Dismiss"); err != nil {
+	if err := tt.Click("关闭"); err != nil {
 		t.Fatalf("dismiss toast: %v", err)
 	}
 	tt.Advance(200 * time.Millisecond)

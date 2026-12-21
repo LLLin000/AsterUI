@@ -48,7 +48,7 @@ func softPill(tok tokens.Tokens, label string, bg, fg s.Color) ui.Element {
 		s.AlignSelf(s.Center),
 		s.MinHeight(float32(tok.Spacing20)),
 		s.Padding(0, float32(tok.Spacing8)),
-		s.Radius(float32(tok.PillRadius)),
+		s.Radius(float32(tok.ControlRadius)),
 		s.Background(bg),
 		s.BorderWidth(0),
 		s.NoShrink(true),
@@ -371,14 +371,14 @@ func InspectorFieldRow(
 						Style(
 							s.Align(s.Center),
 							s.AlignSelf(s.Center),
-							s.MinHeight(float32(tok.IconBoxSize)),
-							s.Padding(0, float32(tok.Spacing8), 0, 0),
-							s.Radius(float32(tok.PillRadius)),
-							s.Background(tok.Elevated),
+							s.Gap(float32(tok.Spacing4)),
+							s.Padding(0, float32(tok.Spacing4)),
+							s.Radius(float32(tok.ControlRadius)),
+							s.Background(s.Transparent),
 							s.BorderWidth(0),
 							s.NoShrink(true),
 						).Children(func() {
-						IconBoxSized(tok, lucide.Lock(), float32(tok.IconBoxSize), float32(tok.IconSm), tok.TextMuted)
+						IconBoxSized(tok, lucide.Lock(), float32(tok.IconSm), float32(tok.IconSm), tok.TextMuted)
 						ui.Text("已保护").Style(
 							s.FontSize(float32(tok.TextMeta)),
 							s.FontWeight(s.Medium),
