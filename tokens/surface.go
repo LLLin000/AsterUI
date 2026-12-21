@@ -133,30 +133,123 @@ func ApplyChromeGlass(el ui.Element, tok Tokens, interactive bool) ui.Element {
 	)
 }
 
-// ApplyCapsuleGlass equips floating pills/toolbars with crisp Liquid Glass
-// refraction, whisper-subtle specular rim lighting, and zero muddy heavy shadows
-// on desktop (graceful opaque-leaning translucent fill on mobile or when disabled).
+// ApplyCeramicSheet styles the floating main document/workspace sheet with a
+// luminous Surface fill, 14px desktop corners, subtle TopLitBorder catchlight,
+// and a delicate 2-layer ambient shadow so the workspace floats cleanly inside
+// the translucent frame.
+func ApplyCeramicSheet(el ui.Element, tok Tokens) ui.Element {
+	if isMobileFastSurface() {
+		return el.Style(
+			s.Background(tok.Surface),
+			s.Radius(0),
+		)
+	}
+	shadow := s.Shadow(
+		s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient},
+		s.BoxShadow{Y: 8, Blur: 28, Color: tok.ShadowColor.Alpha(0.60)},
+	)
+	if tok.Dark {
+		shadow = s.Shadow(
+			s.BoxShadow{Y: 1, Blur: 4, Color: tok.ShadowAmbient},
+			s.BoxShadow{Y: 12, Blur: 34, Color: tok.ShadowColor.Alpha(0.55)},
+		)
+	}
+	return el.Style(
+		s.Background(tok.Surface),
+		TopLitBorder(tok, 1),
+		s.Radius(float32(tok.DialogRadius)),
+		shadow,
+	)
+}
+
+// ApplyFluidFloatingBar equips a floating pill or command bar with upgraded
+// Apple Liquid Glass refraction (Clarity 0.72), crisp specular rim lighting,
+// a soft 2-layer floating shadow, and PillRadius corners (graceful translucent
+// fallback when Liquid Glass is disabled or on mobile).
+func ApplyFluidFloatingBar(el ui.Element, tok Tokens, interactive bool) ui.Element {
+	shadow := s.Shadow(
+		s.BoxShadow{Y: 2, Blur: 8, Color: tok.ShadowAmbient},
+		s.BoxShadow{Y: 10, Blur: 28, Color: tok.ShadowColor.Alpha(0.65)},
+	)
+	if tok.Dark {
+		shadow = s.Shadow(
+			s.BoxShadow{Y: 2, Blur: 10, Color: tok.ShadowAmbient},
+			s.BoxShadow{Y: 12, Blur: 32, Color: tok.ShadowColor.Alpha(0.60)},
+		)
+	}
+	if tok.LiquidGlass && !isMobileFastSurface() {
+		if tok.Dark {
+			el.Style(
+				s.Radius(float32(tok.PillRadius)),
+				TopLitBorder(tok, 1),
+				shadow,
+			)
+			return el.Material(glass.Glass{
+				Style:       glass.Regular,
+				Clarity:     0.72,
+				Tint:        tok.Surface.Alpha(0.32),
+				Interactive: interactive,
+			})
+		}
+		el.Style(
+			s.Radius(float32(tok.PillRadius)),
+			s.BorderWidth(1),
+			s.BorderColor(tok.SpecularRimTop),
+			shadow,
+		)
+		return el.Material(glass.Glass{
+			Style:       glass.Clear,
+			Clarity:     0.72,
+			Tint:        tok.Surface.Alpha(0.46),
+			Interactive: interactive,
+		})
+	}
+	bg := tok.Surface.Alpha(0.95)
+	border := s.Of(s.BorderWidth(1), s.BorderColor(tok.Border))
+	if tok.Dark {
+		bg = tok.Elevated.Alpha(0.94)
+		border = TopLitBorder(tok, 1)
+	}
+	return el.Style(
+		s.Radius(float32(tok.PillRadius)),
+		s.Background(bg),
+		border,
+		shadow,
+	)
+}
+
+// ApplyCapsuleGlass equips floating pills/toolbars with crisp optical Liquid
+// Glass refraction, luminous specular rim lighting, and a delicate 2-layer
+// shadow on desktop (graceful translucent fill on mobile or when disabled).
 func ApplyCapsuleGlass(el ui.Element, tok Tokens, interactive bool) ui.Element {
 	if tok.LiquidGlass && !isMobileFastSurface() {
 		if tok.Dark {
 			el.Style(
 				TopLitBorder(tok, 1),
-				s.Shadow(s.BoxShadow{Y: 2, Blur: 10, Color: tok.ShadowAmbient}),
+				s.Shadow(
+					s.BoxShadow{Y: 1, Blur: 4, Color: tok.ShadowAmbient},
+					s.BoxShadow{Y: 6, Blur: 18, Color: tok.ShadowAmbient},
+				),
 			)
 			return el.Material(glass.Glass{
 				Style:       glass.Regular,
-				Tint:        tok.Surface.Alpha(0.26),
+				Clarity:     0.52,
+				Tint:        tok.Surface.Alpha(0.30),
 				Interactive: interactive,
 			})
 		}
 		el.Style(
 			s.BorderWidth(1),
-			s.BorderColor(tok.SpecularRim),
-			s.Shadow(s.BoxShadow{Y: 2, Blur: 10, Color: tok.ShadowAmbient}),
+			s.BorderColor(tok.SpecularRimTop),
+			s.Shadow(
+				s.BoxShadow{Y: 1, Blur: 4, Color: tok.ShadowAmbient},
+				s.BoxShadow{Y: 6, Blur: 18, Color: tok.ShadowAmbient},
+			),
 		)
 		return el.Material(glass.Glass{
 			Style:       glass.Regular,
-			Tint:        tok.Surface.Alpha(0.22),
+			Clarity:     0.52,
+			Tint:        tok.Surface.Alpha(0.28),
 			Interactive: interactive,
 		})
 	}
@@ -164,14 +257,20 @@ func ApplyCapsuleGlass(el ui.Element, tok Tokens, interactive bool) ui.Element {
 		return el.Style(
 			s.Background(tok.Elevated.Alpha(0.95)),
 			TopLitBorder(tok, 1),
-			s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: tok.ShadowAmbient}),
+			s.Shadow(
+				s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
+				s.BoxShadow{Y: 8, Blur: 22, Color: tok.ShadowAmbient},
+			),
 		)
 	}
 	return el.Style(
 		s.Background(tok.Surface.Alpha(0.96)),
 		s.BorderWidth(1),
 		s.BorderColor(tok.Border),
-		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: tok.ShadowAmbient}),
+		s.Shadow(
+			s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
+			s.BoxShadow{Y: 8, Blur: 22, Color: tok.ShadowAmbient},
+		),
 	)
 }
 
@@ -243,13 +342,26 @@ func ApplyScrollEdgeGlass(el ui.Element, tok Tokens, edge ...ScrollEdgeKind) ui.
 			if bottom {
 				angle = 0
 			}
+			// Multi-stop ease-out dissolve eliminates visible linear banding.
 			return el.Style(ui.GradientFill(ui.LinearGradient{
-				From:  tok.Canvas.Alpha(0.86),
-				To:    tok.Canvas.Alpha(0),
 				Angle: angle,
+				Stops: []ui.GradientStop{
+					{Color: tok.Canvas.Alpha(0.90), At: 0},
+					{Color: tok.Canvas.Alpha(0.58), At: 0.30},
+					{Color: tok.Canvas.Alpha(0.20), At: 0.65},
+					{Color: tok.Canvas.Alpha(0), At: 1},
+				},
 			}))
 		}
-		return el.Style(s.Background(tok.Canvas.Alpha(0.95)))
+		border := s.BorderWidth(0, 0, 1, 0)
+		if bottom {
+			border = s.BorderWidth(1, 0, 0, 0)
+		}
+		return el.Style(
+			s.Background(tok.Canvas.Alpha(0.94)),
+			border,
+			s.BorderColor(tok.HairlineDivider),
+		)
 	}
 	return el.Material(glass.ScrollEdge{
 		Hard:       hard,
@@ -278,17 +390,21 @@ func ApplyLiquidCard(el ui.Element, tok Tokens) ui.Element {
 			s.Background(tok.Elevated),
 			s.BorderColor(tok.BorderStrong),
 			s.Y(-1),
-			s.Shadow(s.BoxShadow{Y: 4, Blur: 12, Color: tok.ShadowAmbient}),
+			s.Shadow(
+				s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
+				s.BoxShadow{Y: 8, Blur: 22, Color: tok.ShadowAmbient},
+			),
 		),
 		s.Pressed(
 			s.Background(tok.SelectedRow),
 			s.Scale(0.992),
 			s.Y(0),
+			s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient}),
 		),
 		ui.Animate(&ui.Transition{
 			Colors:    true,
-			Pose:      true,
 			Shadow:    true,
+			Pose:      true,
 			Size:      true,
 			Animation: cardSpring,
 		}),
@@ -315,6 +431,34 @@ func ApplyPanelGlass(el ui.Element, tok Tokens, clarity float32) ui.Element {
 		return el.Style(s.Background(tok.Surface.Alpha(0.96)))
 	}
 	return el.Style(s.Background(tok.Surface.Alpha(0.97)))
+}
+
+// ApplyComposerFrost implements Tern's rule: "what you write in reads as a
+// surface; folded it is glass." It renders an 88% opaque painted frosted
+// surface in light mode (90% elevated in dark mode) with TopLitBorder,
+// layered elevation shadow, and a subtle inner specular catchlight instead of
+// raw transparent refraction so typing and reading remain crisp.
+func ApplyComposerFrost(el ui.Element, tok Tokens) ui.Element {
+	bg := tok.Surface.Alpha(0.88)
+	shadow := s.Shadow(
+		s.BoxShadow{Y: 1, Color: tok.SpecularRim, Inset: true},
+		s.BoxShadow{Y: 2, Blur: 6, Color: tok.ShadowAmbient},
+		s.BoxShadow{Y: 10, Blur: 28, Color: tok.ShadowColor.Alpha(0.72)},
+	)
+	if tok.Dark {
+		bg = tok.Elevated.Alpha(0.90)
+		shadow = s.Shadow(
+			s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
+			s.BoxShadow{Y: 2, Blur: 8, Color: tok.ShadowAmbient},
+			s.BoxShadow{Y: 12, Blur: 32, Color: tok.ShadowColor.Alpha(0.75)},
+		)
+	}
+	return el.Style(
+		s.Background(bg),
+		TopLitBorder(tok, 1),
+		s.Radius(float32(tok.DialogRadius)),
+		shadow,
+	)
 }
 
 // ApplyAccentGlass gives primary CTA buttons a clean tinted glass or solid accent fill.

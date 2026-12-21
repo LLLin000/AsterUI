@@ -488,6 +488,59 @@ func LiquidCapsuleTransition(matchKey string) s.Attr {
 	})
 }
 
+// LiquidLens drives a mercury-like shared-element morphing active lens across
+// tabs, mode switches, rail icons, and segmented toggles.
+func LiquidLens(matchKey string) s.Attr {
+	return ui.Animate(&ui.Transition{
+		Match:     matchKey,
+		Position:  true,
+		Size:      true,
+		Colors:    true,
+		Radius:    true,
+		Animation: Effective(PopSpring(4.5, 15)),
+	})
+}
+
+// LiquidDrawerTransition gives drawers and side sheets a non-empty first-frame
+// glass materialization entrance (Scale 0.965 -> 1.0, Opacity 0.42 -> 1.0, Y 6 -> 0)
+// and swift exit fade.
+func LiquidDrawerTransition() s.Attr {
+	if ReducedMotionEnabled() {
+		return reducedFadeAttr(100*time.Millisecond, MicroFade)
+	}
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation:    PopSpring(3.5, 15),
+			Opacity:      true,
+			Pose:         true,
+			ExitDuration: 120 * time.Millisecond,
+			ExitEase:     ui.EaseOut,
+		}),
+		s.Enter(s.Opacity(0.42), s.Scale(0.965), s.Y(6)),
+		s.Exit(s.Opacity(0), s.Scale(0.97), s.Y(4)),
+	)
+}
+
+// LiquidDialogTransition gives modal dialogs and floating command surfaces a
+// non-empty first-frame glass materialization entrance (Scale 0.965 -> 1.0,
+// Opacity 0.42 -> 1.0, Y 6 -> 0) and smooth exit fade.
+func LiquidDialogTransition() s.Attr {
+	if ReducedMotionEnabled() {
+		return reducedFadeAttr(90*time.Millisecond, MicroFade)
+	}
+	return s.Of(
+		ui.Animate(&ui.Transition{
+			Animation:    PopSpring(4, 16),
+			Opacity:      true,
+			Pose:         true,
+			ExitDuration: 110 * time.Millisecond,
+			ExitEase:     ui.EaseOut,
+		}),
+		s.Enter(s.Opacity(0.42), s.Scale(0.965), s.Y(6)),
+		s.Exit(s.Opacity(0), s.Scale(0.97), s.Y(4)),
+	)
+}
+
 // LiquidPanelTransition drives fluid spring enter/exit transitions combining
 // scale, opacity, and height collapse for expandable Liquid Glass panels.
 func LiquidPanelTransition() s.Attr {

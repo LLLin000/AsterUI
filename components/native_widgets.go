@@ -9,9 +9,25 @@ import (
 )
 
 // FindBar renders MyGo's native in-page find bar (query input, match counter,
-// prev/next steppers, Escape/Done close) while open is true.
+// prev/next steppers, Escape/Done close) while open is true, guarded with an
+// explicit minimum height and padding so it never collapses or clips vertically.
 func FindBar(open *ui.Signal[bool], query *ui.Signal[string], countFn func() int, match *ui.Signal[int]) {
-	ui.FindBar(open, query, countFn, match)
+	ui.Show(open, func() {
+		ui.Column().Style(
+			s.Width(s.Fill),
+			s.NoShrink(true),
+			s.MinHeight(34),
+			s.Justify(s.Center),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Of(
+					s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
+					s.Background(tok.Surface),
+				)
+			}),
+		).Children(func() {
+			ui.FindBar(open, query, countFn, match)
+		})
+	})
 }
 
 // DateInput wraps MyGo's locale-aware native DateInput styled with AsterUI's

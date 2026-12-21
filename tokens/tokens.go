@@ -189,6 +189,18 @@ type Tokens struct {
 	TextPlaceholder s.Color
 	TextDisabled    s.Color
 
+	// 4-step translucent ink washes (fills ONLY, never used as lines)
+	Fill1 s.Color
+	Fill2 s.Color
+	Fill3 s.Color
+	Fill4 s.Color
+
+	// 4-step hairlines, dividers, and rings (lines ONLY, never used as fills)
+	Line1 s.Color
+	Line2 s.Color
+	Line3 s.Color
+	Line4 s.Color
+
 	// Borders & optical rims
 	Border            s.Color
 	BorderSubtle      s.Color
@@ -443,7 +455,8 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 			t.SelectedRow = s.Hex("#2c2a25")
 			t.Border, t.BorderStrong = s.Hex("#37352f"), s.Hex("#4a473f")
 			t.Text, t.TextMuted = s.Hex("#f2efe9"), s.Hex("#a9a49a")
-			t.Accent, t.AccentHover, t.AccentText = s.Hex("#f2efe9"), s.Hex("#ffffff"), s.Hex("#171614")
+			t.Accent, t.AccentText = s.Hex("#f2efe9"), s.Hex("#171614")
+			t.AccentHover = t.Accent.MixOklab(s.RGB(255, 255, 255), 0.40)
 			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#eab354"), s.Hex("#e79a9c")
 			t.RailBackground, t.SidebarBackground = t.Canvas, t.Canvas
 		} else {
@@ -452,7 +465,8 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 			t.SelectedRow = s.Hex("#edeae3")
 			t.Border, t.BorderStrong = s.Hex("#e7e3db"), s.Hex("#d6d0c5")
 			t.Text, t.TextMuted = s.Hex("#1c1b18"), s.Hex("#5f5a52")
-			t.Accent, t.AccentHover, t.AccentText = s.Hex("#262420"), s.Hex("#1c1b18"), s.Hex("#ffffff")
+			t.Accent, t.AccentText = s.Hex("#262420"), s.Hex("#ffffff")
+			t.AccentHover = t.Accent.MixOklab(s.RGB(0, 0, 0), 0.22)
 			t.Success, t.Warning, t.Danger = s.Hex("#2f7a4f"), s.Hex("#b8670e"), s.Hex("#a3373a")
 			t.RailBackground, t.SidebarBackground = s.Hex("#f1efea"), s.Hex("#f1efea")
 		}
@@ -463,7 +477,8 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 			t.SelectedRow = s.Hex("#262a34")
 			t.Border, t.BorderStrong = s.Hex("#262a35"), s.Hex("#383e4d")
 			t.Text, t.TextMuted = s.Hex("#f3f4f6"), s.Hex("#9ca3af")
-			t.Accent, t.AccentHover, t.AccentText = s.Hex("#e5e7eb"), s.Hex("#f3f4f6"), s.Hex("#0f1115")
+			t.Accent, t.AccentText = s.Hex("#e5e7eb"), s.Hex("#0f1115")
+			t.AccentHover = t.Accent.MixOklab(s.RGB(255, 255, 255), 0.45)
 			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#f0a52b"), s.Hex("#ed939b")
 			t.RailBackground, t.SidebarBackground = s.Hex("#0c0d10"), s.Hex("#12141a")
 		} else {
@@ -472,42 +487,43 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 			t.SelectedRow = s.Hex("#e5e7ec")
 			t.Border, t.BorderStrong = s.Hex("#e2e5ec"), s.Hex("#cbd0da")
 			t.Text, t.TextMuted = s.Hex("#111827"), s.Hex("#5c6370")
-			t.Accent, t.AccentHover, t.AccentText = s.Hex("#1f2430"), s.Hex("#111827"), s.Hex("#ffffff")
+			t.Accent, t.AccentText = s.Hex("#1f2430"), s.Hex("#ffffff")
+			t.AccentHover = t.Accent.MixOklab(s.RGB(0, 0, 0), 0.28)
 			t.Success, t.Warning, t.Danger = s.Hex("#18794e"), s.Hex("#c87010"), s.Hex("#c03641")
 			t.RailBackground, t.SidebarBackground = s.Hex("#eff1f4"), s.Hex("#f1f2f5")
 		}
-	default: // PresetPaper: v3 Luminous Porcelain Studio (light) / Obsidian Quartz Glass (dark) + Instrument Cobalt info
+	default: // PresetPaper: 2026 Porcelain Mist (light) / Obsidian Liquid (dark) + Instrument Cobalt info
 		if dark {
-			t.RailBackground, t.SidebarBackground = s.Hex("#0A0C11"), s.Hex("#0E1117")
-			t.Canvas, t.Surface, t.Elevated = s.Hex("#11151D"), s.Hex("#171C27"), s.Hex("#1F2634")
-			t.RecessedWell = s.Hex("#0C0F15")
-			t.SelectedRow = s.Hex("#263042")
-			t.Text, t.TextMuted = s.Hex("#F1F4F9"), s.Hex("#8B95A8")
+			t.RailBackground, t.SidebarBackground = s.Hex("#090B10"), s.Hex("#0D1017")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#0F131B"), s.Hex("#151B26"), s.Hex("#1C2332")
+			t.RecessedWell = s.Hex("#0B0E14")
+			t.SelectedRow = s.Hex("#222C3F")
+			t.Text, t.TextMuted = s.Hex("#F3F6FB"), s.Hex("#8E9AB0")
 			t.Accent, t.AccentHover, t.AccentText = s.Hex("#F1F4F9"), s.Hex("#FFFFFF"), s.Hex("#10131A")
 			t.Border = s.RGBA(255, 255, 255, 0.075)
 			t.BorderSubtle = s.RGBA(255, 255, 255, 0.045)
 			t.BorderStrong = s.RGBA(255, 255, 255, 0.14)
 			t.HairlineDivider = s.RGBA(255, 255, 255, 0.055)
-			t.SpecularRimTop = s.RGBA(255, 255, 255, 0.10)
-			t.ShadowAmbient = s.RGBA(0, 0, 0, 0.34)
-			t.ShadowColor = s.RGBA(0, 0, 0, 0.52)
+			t.SpecularRimTop = s.RGBA(255, 255, 255, 0.13)
+			t.ShadowAmbient = s.RGBA(0, 0, 0, 0.38)
+			t.ShadowColor = s.RGBA(0, 0, 0, 0.56)
 			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#f0a52b"), s.Hex("#f08e96")
 			t.InfoText, t.InfoBg = s.Hex("#60A5FA"), s.RGBA(96, 165, 250, 0.13)
 		} else {
-			t.RailBackground, t.SidebarBackground = s.Hex("#F2F4F7"), s.Hex("#F5F7FA")
-			t.Canvas, t.Surface, t.Elevated = s.Hex("#F9FAFC"), s.Hex("#FFFFFF"), s.Hex("#F1F4F8")
-			t.RecessedWell = s.Hex("#EAEFF5")
-			t.SelectedRow = s.Hex("#E5EBF3")
+			t.RailBackground, t.SidebarBackground = s.Hex("#ECEFF4"), s.Hex("#F2F4F8")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#F7F8FB"), s.Hex("#FFFFFF"), s.Hex("#F0F3F8")
+			t.RecessedWell = s.Hex("#E7ECF3")
+			t.SelectedRow = s.Hex("#E4EBF5")
 			t.Text, t.TextMuted = s.Hex("#11141B"), s.Hex("#636B7A")
 			t.Accent, t.AccentHover, t.AccentText = s.Hex("#141821"), s.Hex("#252B3B"), s.Hex("#FFFFFF")
-			t.Border = s.RGBA(15, 23, 42, 0.075)
-			t.BorderSubtle = s.RGBA(15, 23, 42, 0.05)
+			t.Border = s.RGBA(15, 23, 42, 0.065)
+			t.BorderSubtle = s.RGBA(15, 23, 42, 0.04)
 			t.BorderStrong = s.RGBA(15, 23, 42, 0.14)
-			t.HairlineDivider = s.RGBA(15, 23, 42, 0.055)
-			t.ShadowAmbient = s.RGBA(15, 23, 42, 0.05)
-			t.ShadowColor = s.RGBA(15, 23, 42, 0.12)
+			t.HairlineDivider = s.RGBA(15, 23, 42, 0.05)
+			t.ShadowAmbient = s.RGBA(15, 23, 42, 0.045)
+			t.ShadowColor = s.RGBA(15, 23, 42, 0.10)
 			t.Success, t.Warning, t.Danger = s.Hex("#0F8A5F"), s.Hex("#B45309"), s.Hex("#DC2626")
-			t.InfoText, t.InfoBg = s.Hex("#2563EB"), s.RGBA(37, 99, 235, 0.09)
+			t.InfoText, t.InfoBg = s.Hex("#2563EB"), s.RGBA(37, 99, 235, 0.085)
 		}
 	}
 	return populateAliases(t)
@@ -515,7 +531,22 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 
 func populateAliases(t Tokens) Tokens {
 	t.CardBackground, t.CardBorder = t.Elevated, t.Border
+	if !t.AccentHover.IsSet() {
+		if t.Dark {
+			t.AccentHover = t.Accent.MixOklab(s.RGB(255, 255, 255), 0.35)
+		} else {
+			t.AccentHover = t.Accent.MixOklab(t.Surface, 0.12)
+		}
+	}
 	if t.Dark {
+		t.Fill1 = s.RGBA(255, 255, 255, 0.03)
+		t.Fill2 = s.RGBA(255, 255, 255, 0.06)
+		t.Fill3 = s.RGBA(255, 255, 255, 0.10)
+		t.Fill4 = s.RGBA(255, 255, 255, 0.15)
+		t.Line1 = s.RGBA(255, 255, 255, 0.07)
+		t.Line2 = s.RGBA(255, 255, 255, 0.10)
+		t.Line3 = s.RGBA(255, 255, 255, 0.15)
+		t.Line4 = s.RGBA(255, 255, 255, 0.24)
 		if !t.BorderSubtle.IsSet() {
 			t.BorderSubtle = s.RGBA(255, 255, 255, 0.08)
 		}
@@ -550,6 +581,14 @@ func populateAliases(t Tokens) Tokens {
 		t.DropTargetBorder = t.Accent.Alpha(0.75)
 		t.TableStripe = s.RGBA(255, 255, 255, 0.025)
 	} else {
+		t.Fill1 = s.RGBA(24, 26, 44, 0.03)
+		t.Fill2 = s.RGBA(24, 26, 44, 0.06)
+		t.Fill3 = s.RGBA(24, 26, 44, 0.10)
+		t.Fill4 = s.RGBA(24, 26, 44, 0.15)
+		t.Line1 = s.RGBA(24, 26, 44, 0.06)
+		t.Line2 = s.RGBA(24, 26, 44, 0.09)
+		t.Line3 = s.RGBA(24, 26, 44, 0.14)
+		t.Line4 = s.RGBA(24, 26, 44, 0.22)
 		if !t.BorderSubtle.IsSet() {
 			t.BorderSubtle = t.Border.Alpha(0.65)
 		}

@@ -197,10 +197,15 @@ func Toasts() {
 			s.Position(s.Absolute),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				return s.Of(
-					s.Bottom(float32(tok.Spacing16)),
+					s.Bottom(float32(tok.Spacing48)+float32(tok.Spacing12)),
 					s.Right(float32(tok.Spacing16)),
 					s.Gap(float32(tok.Spacing8)),
 					s.Align(s.End),
+					ui.Animate(&ui.Transition{
+						Position:  true,
+						Opacity:   true,
+						Animation: motion.Effective(motion.PopSpring(3, 14)),
+					}),
 				)
 			}),
 		)

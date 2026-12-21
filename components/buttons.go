@@ -116,7 +116,7 @@ func buttonBaseMetrics(tok tokens.Tokens) s.Attr {
 		s.Cursor(s.CursorPointer),
 		s.NoShrink(true),
 		s.NoWrap(true),
-		ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Micro), Colors: true, Pose: true, Shadow: true}),
+		motion.LiquidSurfaceTransition(),
 		pressAttr,
 	)
 }

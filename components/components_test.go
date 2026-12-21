@@ -716,6 +716,11 @@ func TestNativeWidgetsWrappers(t *testing.T) {
 	if _, ok := tt.Find("Upload"); !ok {
 		t.Fatal("missing ProgressBar element")
 	}
+	if bar, ok := tt.Find("Find"); !ok {
+		t.Fatal("missing FindBar toolbar")
+	} else if bar.H < 34 {
+		t.Fatalf("FindBar height = %v, want >= 34 (must not be vertically crushed)", bar.H)
+	}
 	if committed != "" {
 		t.Fatalf("unexpected premature commit %q", committed)
 	}

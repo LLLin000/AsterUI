@@ -354,12 +354,6 @@ func FilterBar(tok tokens.Tokens, st *FilterBarState, fields []FilterField, save
 				s.Align(s.Center),
 				s.Gap(float32(tok.Spacing8)),
 			).Children(func() {
-				ui.Icon(lucide.Search()).Style(
-					s.Width(float32(tok.IconSm)),
-					s.Height(float32(tok.IconSm)),
-					s.TextColor(tok.TextMuted),
-					s.NoShrink(true),
-				)
 				inp := ui.SearchField(st.Query).Placeholder(searchPlaceholder)
 				inp.Style(
 					s.Grow(1),

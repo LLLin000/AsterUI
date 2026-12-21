@@ -24,7 +24,7 @@ func inputFieldStyle(tok tokens.Tokens) s.Attr {
 		s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient},
 	)
 	return s.Of(
-		ui.Animate(&ui.Transition{Animation: motion.Effective(motion.Micro), Colors: true, Shadow: true}),
+		motion.LiquidSurfaceTransition(),
 		s.MinHeight(float32(tok.InputHeight)),
 		s.Padding(float32(tok.Spacing4), float32(tok.Spacing12)),
 		s.Radius(float32(tok.ControlRadius)),
@@ -264,13 +264,16 @@ func Select[T comparable](selected *ui.Signal[T], options []SelectOption[T], lab
 		s.Cursor(s.CursorPointer),
 		s.NoShrink(true),
 	).Style(
-		motion.TactilePress(),
 		themeStyle(func(tok tokens.Tokens) s.Attr {
+			pressAttr := s.Of()
+			if !motion.ReducedMotionEnabled() {
+				pressAttr = s.Scale(0.97)
+			}
 			return s.Of(
 				inputFieldStyle(tok),
 				s.MinWidth(64),
 				s.Gap(float32(tok.Spacing8)),
-				s.Pressed(s.Background(tok.Surface), s.BorderColor(tok.InfoText)),
+				s.Pressed(s.Background(tok.Surface), s.BorderColor(tok.InfoText), pressAttr),
 				s.Disabled(s.Background(tok.ElementDisabled), s.TextColor(tok.TextDisabled), s.BorderColor(tok.BorderDisabled), s.Cursor(s.CursorDefault)),
 			)
 		}),
@@ -342,12 +345,15 @@ func SelectQuiet[T comparable](selected *ui.Signal[T], options []SelectOption[T]
 		s.Cursor(s.CursorPointer),
 		s.NoShrink(true),
 	).Style(
-		motion.TactilePress(),
-		ui.Animate(&ui.Transition{Animation: motion.Effective(motion.MicroFade), Colors: true}),
+		motion.LiquidSurfaceTransition(),
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			bg := s.Transparent
 			if sel.Open() {
 				bg = tok.Text.Alpha(0.05)
+			}
+			pressAttr := s.Of()
+			if !motion.ReducedMotionEnabled() {
+				pressAttr = s.Scale(0.97)
 			}
 			return s.Of(
 				s.Background(bg),
@@ -360,7 +366,7 @@ func SelectQuiet[T comparable](selected *ui.Signal[T], options []SelectOption[T]
 				s.Hover(s.Background(tok.Text.Alpha(0.05))),
 				s.Focused(s.Background(tok.Text.Alpha(0.05))),
 				s.FocusVisible(s.Background(tok.Text.Alpha(0.05))),
-				s.Pressed(s.Background(tok.Text.Alpha(0.08))),
+				s.Pressed(s.Background(tok.Text.Alpha(0.08)), pressAttr),
 				s.Disabled(s.TextColor(tok.TextDisabled), s.Cursor(s.CursorDefault)),
 			)
 		}),
