@@ -95,6 +95,8 @@ func SegmentIconBar[T comparable](tok tokens.Tokens, selected *ui.Signal[T], opt
 	}
 	trackAttrs := []s.Attr{
 		s.Direction(s.Horizontal),
+		s.Height(float32(tok.Spacing24) + float32(tok.Spacing4)),
+		s.AlignSelf(s.Center),
 		s.Background(trackBg),
 		s.BorderWidth(1),
 		s.BorderColor(tok.Line2),
@@ -155,7 +157,7 @@ func SegmentIconBar[T comparable](tok tokens.Tokens, selected *ui.Signal[T], opt
 
 			btnAttrs := []s.Attr{
 				motion.TactilePress(),
-				s.Height(24),
+				s.Height(float32(tok.Spacing24) - 2),
 				s.Padding(0, 7),
 				s.Radius(float32(tok.PillRadius)),
 				s.Align(s.Center),
