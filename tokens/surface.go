@@ -38,23 +38,25 @@ func ElevatedStyle(tok Tokens) s.Attr {
 	)
 }
 
-// RecessedWellStyle returns the recessed inner depth style for segmented tracks,
-// keycaps, empty wells, and sunken inputs.
+// RecessedWellStyle returns the unified Tern / Floating Porcelain hairline
+// surface style (retired sunken dark-gray inset troughs in Beta.7).
 func RecessedWellStyle(tok Tokens) s.Attr {
 	if tok.Dark {
 		return s.Of(
-			s.Background(tok.RecessedWell),
-			s.BorderWidth(0),
+			s.Background(tok.Elevated),
+			s.BorderWidth(1),
+			s.BorderColor(tok.Line2),
 			s.Shadow(
-				s.BoxShadow{Y: 1, Blur: 2, Color: tok.InsetShadow, Inset: true},
-				s.BoxShadow{Y: -1, Color: tok.SpecularRimBottom, Inset: true},
+				s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
+				s.BoxShadow{Y: 1, Blur: 4, Color: tok.ShadowAmbient},
 			),
 		)
 	}
 	return s.Of(
-		s.Background(tok.RecessedWell),
-		s.BorderWidth(0),
-		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: tok.InsetShadow, Inset: true}),
+		s.Background(tok.Surface),
+		s.BorderWidth(1),
+		s.BorderColor(tok.Line2),
+		s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient}),
 	)
 }
 
@@ -134,9 +136,9 @@ func ApplyChromeGlass(el ui.Element, tok Tokens, interactive bool) ui.Element {
 }
 
 // ApplyCeramicSheet styles the floating main document/workspace sheet with a
-// luminous Surface fill, 14px desktop corners, subtle TopLitBorder catchlight,
-// and a delicate 2-layer ambient shadow so the workspace floats cleanly inside
-// the translucent frame.
+// luminous Surface fill, 14px desktop corners, clean Border hairline, a subtle
+// top-only Inset specular catchlight (no 4-sided wireframe glow in dark mode),
+// and a delicate ambient shadow so the workspace floats cleanly inside the frame.
 func ApplyCeramicSheet(el ui.Element, tok Tokens) ui.Element {
 	if isMobileFastSurface() {
 		return el.Style(
@@ -145,18 +147,21 @@ func ApplyCeramicSheet(el ui.Element, tok Tokens) ui.Element {
 		)
 	}
 	shadow := s.Shadow(
+		s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
 		s.BoxShadow{Y: 1, Blur: 3, Color: tok.ShadowAmbient},
 		s.BoxShadow{Y: 8, Blur: 28, Color: tok.ShadowColor.Alpha(0.60)},
 	)
 	if tok.Dark {
 		shadow = s.Shadow(
-			s.BoxShadow{Y: 1, Blur: 4, Color: tok.ShadowAmbient},
-			s.BoxShadow{Y: 12, Blur: 34, Color: tok.ShadowColor.Alpha(0.55)},
+			s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
+			s.BoxShadow{Y: 2, Blur: 8, Color: tok.ShadowAmbient},
+			s.BoxShadow{Y: 14, Blur: 32, Color: tok.ShadowColor.Alpha(0.55)},
 		)
 	}
 	return el.Style(
 		s.Background(tok.Surface),
-		TopLitBorder(tok, 1),
+		s.BorderWidth(1),
+		s.BorderColor(tok.Border),
 		s.Radius(float32(tok.DialogRadius)),
 		shadow,
 	)

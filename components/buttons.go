@@ -146,16 +146,16 @@ func ButtonWith[V ui.StringValue](label V, opts ButtonOptions) ui.Element {
 }
 
 // IconButton builds a square icon-only button with an accessible Label, defaulting to ButtonGhost.
-// Compact 24-28px desktop icon buttons automatically receive a 4px HitSlop so
-// controls stay Obsidian-sharp visually while remaining effortless to click.
+// Compact <=26px desktop icon buttons automatically receive a 2px HitSlop so
+// controls stay Obsidian × Tern sharp visually without overlapping toolbar neighbors.
 func IconButton(icon *ui.SVG, label string, variant ...ButtonVariant) ui.Element {
 	v := firstOr(variant, ButtonGhost)
 	el := ui.ButtonBase().Label(label).Style(
 		themeStyle(func(tok tokens.Tokens) s.Attr {
 			sz := float32(tok.ButtonHeight)
 			slop := s.Of()
-			if tok.ButtonHeight <= 28 {
-				slop = s.HitSlop(4)
+			if tok.ButtonHeight <= 26 {
+				slop = s.HitSlop(2)
 			}
 			return s.Of(
 				buttonBaseMetrics(tok),

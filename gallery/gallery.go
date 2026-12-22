@@ -25,6 +25,7 @@ type Section string
 const (
 	SectionTokens     Section = "tokens"
 	SectionCraft      Section = "craft"
+	SectionGeo        Section = "geo"
 	SectionComponents Section = "components"
 	SectionData       Section = "data"
 	SectionMobile     Section = "mobile"
@@ -66,6 +67,14 @@ var allSections = []sectionMeta{
 		Icon:     lucide.Sparkles(),
 	},
 	{
+		ID:       SectionGeo,
+		Label:    "Geo Primitives",
+		Short:    "Geo",
+		Title:    "Geometric Micro-Primitives",
+		Subtitle: "GPU-vector status glyphs, inset-gap pie rings, ratio tubes, range gauges, replicate dot matrices, floating capsules, and step rails across all 4 material presets.",
+		Icon:     lucide.Compass(),
+	},
+	{
 		ID:       SectionComponents,
 		Label:    "Core Controls",
 		Short:    "Controls",
@@ -95,6 +104,8 @@ func normalizeSection(raw string) Section {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "craft":
 		return SectionCraft
+	case "geo":
+		return SectionGeo
 	case "components", "controls":
 		return SectionComponents
 	case "data", "overlays":
@@ -260,6 +271,7 @@ func App(opts ...Options) {
 	cmdItems := []command.Item{
 		{ID: "sec:tokens", Title: "Go to Tokens & Paper", Detail: "90/10 surfaces, spacing & palette", Keywords: "navigation tokens paper"},
 		{ID: "sec:craft", Title: "Go to Motion & Craft", Detail: "ScrubNumber, ContextMenu, SharedPill", Keywords: "navigation craft scrub"},
+		{ID: "sec:geo", Title: "Go to Geo Primitives", Detail: "StatusGlyph, ProgressRing, RatioBar, RangeGauge", Keywords: "navigation geo primitives"},
 		{ID: "sec:components", Title: "Go to Core Controls", Detail: "Signals buttons, inputs & tabs", Keywords: "navigation controls"},
 		{ID: "sec:data", Title: "Go to Data & Overlays", Detail: "ChartPlot, Split, Table, Tree & SidePeek", Keywords: "navigation data chart split"},
 		{ID: "sec:mobile", Title: "Go to Mobile 402×874", Detail: "SafeArea & MobileSheet spec", Keywords: "navigation mobile"},
@@ -274,6 +286,8 @@ func App(opts ...Options) {
 			sectionSig.Set(SectionTokens)
 		case "sec:craft":
 			sectionSig.Set(SectionCraft)
+		case "sec:geo":
+			sectionSig.Set(SectionGeo)
 		case "sec:components":
 			sectionSig.Set(SectionComponents)
 		case "sec:data":
@@ -404,11 +418,73 @@ func renderDesktopShell(
 						setPreset(v)
 					}
 				})
-				craft.SharedPill(tok, presetSig, []craft.SharedPillOption[tokens.Preset]{
-					{Value: tokens.PresetPaper, Label: "Paper"},
-					{Value: tokens.PresetZinc, Label: "Zinc"},
-					{Value: tokens.PresetWarm, Label: "Warm"},
-				}, craft.SharedPillOptions{FillWidth: true, Compact: true, Label: "Surface Preset"})
+				presetItems := [][]craft.SharedPillOption[tokens.Preset]{
+					{
+						{Value: tokens.PresetPaper, Label: "Paper"},
+						{Value: tokens.PresetWarm, Label: "Warm"},
+					},
+					{
+						{Value: tokens.PresetAmber, Label: "Amber"},
+						{Value: tokens.PresetZinc, Label: "Zinc"},
+					},
+				}
+				trayBg := tok.Elevated
+				if tok.Dark {
+					trayBg = tok.Surface
+				}
+				ui.Column().Role(ui.RoleRadioGroup).Label("Surface Preset").Style(
+					s.Width(s.Fill),
+					s.Padding(float32(tok.Spacing4)*0.5),
+					s.Gap(float32(tok.Spacing4)*0.5),
+					s.Radius(float32(tok.PanelRadius)),
+					s.Background(trayBg),
+					s.BorderWidth(1),
+					s.BorderColor(tok.Line1),
+				).Children(func() {
+					for _, row := range presetItems {
+						row := row
+						ui.Row().Style(s.Width(s.Fill), s.Gap(float32(tok.Spacing4)*0.5)).Children(func() {
+							for _, it := range row {
+								it := it
+								active := it.Value == k.Preset
+								bg := s.Transparent
+								bd := s.Transparent
+								fg := tok.TextMuted
+								fw := s.Regular
+								if active {
+									bg = tok.Surface
+									if tok.Dark {
+										bg = tok.Elevated
+									}
+									bd = tok.Line2
+									fg = tok.Text
+									fw = s.Semibold
+								}
+								ui.ButtonBase().Role(ui.RoleRadio).Label(it.Label).Checked(active).OnClick(func() {
+									presetSig.Set(it.Value)
+								}).Style(
+									s.Grow(1),
+									s.Basis(0),
+									s.MinWidth(0),
+									s.Height(24),
+									s.Radius(float32(tok.ControlRadius)),
+									s.Background(bg),
+									s.BorderWidth(1),
+									s.BorderColor(bd),
+									s.Align(s.Center),
+									s.Justify(s.Center),
+								).Children(func() {
+									ui.Text(it.Label).Style(
+										s.FontSize(float32(tok.TextMeta)),
+										s.FontWeight(fw),
+										s.TextColor(fg),
+										s.SingleLine(true),
+									)
+								})
+							}
+						})
+					}
+				})
 
 				ui.Text("mygo v1.0.0-beta.4").Style(
 					s.FontSize(float32(tok.TextMeta)-1),
@@ -640,6 +716,8 @@ func renderSectionContent(tok tokens.Tokens, sec Section, mobile bool, state *ga
 	switch sec {
 	case SectionCraft:
 		renderCraftSection(tok, mobile, state)
+	case SectionGeo:
+		renderGeoSection(tok, mobile, state)
 	case SectionComponents:
 		renderComponentsSection(tok, mobile, state)
 	case SectionData:
@@ -712,6 +790,10 @@ type galleryDemoState struct {
 	selectedRowID  *ui.Signal[string]
 	lastMenuAction *ui.Signal[string]
 
+	// Section Geo
+	geoMode *ui.Signal[string]
+	geoZoom *ui.Signal[string]
+
 	// Section 3: Components
 	chkTelemetry *ui.Signal[bool]
 	chkAutosave  *ui.Signal[bool]
@@ -761,6 +843,9 @@ func newGalleryDemoState() *galleryDemoState {
 		scrubExposure:  ui.NewSignal(125.0),
 		selectedRowID:  ui.NewSignal("run-01"),
 		lastMenuAction: ui.NewSignal("Right-click card or press Shift+F10"),
+
+		geoMode: ui.NewSignal("run"),
+		geoZoom: ui.NewSignal("overview"),
 
 		chkTelemetry:  ui.NewSignal(true),
 		chkAutosave:   ui.NewSignal(false),

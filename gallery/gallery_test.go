@@ -28,6 +28,7 @@ func TestGalleryAllSectionsLightAndDark(t *testing.T) {
 	}{
 		{SectionTokens, "90/10 Monochrome Surfaces & Ink"},
 		{SectionCraft, "Elevation Hierarchy, TopLitBorder & RecessedWell"},
+		{SectionGeo, "4 Material Presets Matrix"},
 		{SectionComponents, "Buttons, IconButtons & Badges"},
 		{SectionData, "Virtualized Table"},
 		{SectionMobile, "MobileSheet Spec Preview"},
@@ -227,6 +228,8 @@ func TestExportGalleryScreenshots(t *testing.T) {
 	}{
 		{"gallery_tokens_light.png", 1360, 900, SectionTokens, false},
 		{"gallery_craft_dark.png", 1360, 900, SectionCraft, true},
+		{"gallery_geo_light.png", 1360, 900, SectionGeo, false},
+		{"gallery_geo_dark.png", 1360, 900, SectionGeo, true},
 		{"gallery_components_light.png", 1360, 900, SectionComponents, false},
 		{"gallery_data_light.png", 1360, 900, SectionData, false},
 		{"gallery_data_dark.png", 1360, 900, SectionData, true},

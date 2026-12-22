@@ -17,9 +17,10 @@ import (
 type Preset = string
 
 const (
-	PresetPaper Preset = "paper" // Pure white editorial paper + subtle monochrome contrast
-	PresetZinc  Preset = "zinc"  // Achromatic cool silver-zinc canvas + crisp white surfaces
-	PresetWarm  Preset = "warm"  // Classic warm laboratory paper (#f7f6f3 / #171614)
+	PresetPaper Preset = "paper" // 2A: Cold Porcelain Mercury / True OLED Obsidian × Machined Titanium (default, 0% AI blue)
+	PresetWarm  Preset = "warm"  // 2B: Warm Alabaster × Mineral Celadon / Pine-Jade × Song Celadon
+	PresetAmber Preset = "amber" // 2C: Mineral Stone × Burnished Amber / Smoked Walnut × Braun Atelier Amber
+	PresetZinc  Preset = "zinc"  // 2D: Nordic Paper × Prussian Ink / Architectural Slate × Frosted Steel
 )
 
 // Density identifies the spacing density tier.
@@ -41,7 +42,7 @@ var (
 	activeHighContrast bool
 )
 
-// SetActiveLook configures the active surface preset ("paper" | "zinc" | "warm")
+// SetActiveLook configures the active surface preset ("paper" | "warm" | "amber" | "zinc")
 // and whether Liquid Glass refractive surfaces are enabled.
 func SetActiveLook(preset Preset, liquidGlass bool) {
 	p := normalizePreset(preset)
@@ -145,10 +146,12 @@ func EffectiveScale() float32 {
 
 func normalizePreset(preset string) Preset {
 	switch strings.ToLower(strings.TrimSpace(preset)) {
-	case PresetZinc:
-		return PresetZinc
 	case PresetWarm:
 		return PresetWarm
+	case PresetAmber:
+		return PresetAmber
+	case PresetZinc:
+		return PresetZinc
 	default:
 		return PresetPaper
 	}
@@ -216,6 +219,7 @@ type Tokens struct {
 	InsetShadow       s.Color
 	ShadowAmbient     s.Color
 	ShadowColor       s.Color
+	AmbientGlow       s.Color // Subtle top-edge studio lamp glow in dark mode (Transparent in light)
 	Scrim             s.Color
 	MaskSolid         s.Color
 
@@ -270,7 +274,7 @@ type Tokens struct {
 	Spacing32 int
 	Spacing48 int
 
-	// Typography scale (Obsidian Pro Desktop Precision Scale)
+	// Typography scale (Obsidian × Tern Precision Scale)
 	TextPage    int
 	TextSection int
 	TextBody    int
@@ -284,7 +288,7 @@ type Tokens struct {
 	IconLg      int
 	IconBoxSize int
 
-	// Control metrics (aligned to 4px grid)
+	// Control metrics (even-pixel Obsidian × Tern scale)
 	ButtonHeight int
 	InputHeight  int
 	RowHeight    int
@@ -401,16 +405,16 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 	}
 
 	sp8, sp12, sp16, sp20, sp24, sp32, sp48 := 8, 12, 16, 20, 24, 32, 48
-	btnH, inpH, rowH := 28, 28, 28
+	btnH, inpH, rowH := 26, 26, 24
 	spaceUnit := float32(4.0) * scale
 	switch d {
 	case DensityCompact:
 		sp8, sp12, sp16, sp20, sp24, sp32, sp48 = 4, 8, 12, 16, 20, 24, 40
-		btnH, inpH, rowH = 24, 24, 24
+		btnH, inpH, rowH = 22, 22, 22
 		spaceUnit = float32(3.0) * scale
 	case DensityComfortable:
 		sp8, sp12, sp16, sp20, sp24, sp32, sp48 = 12, 16, 20, 24, 28, 36, 56
-		btnH, inpH, rowH = 32, 32, 34
+		btnH, inpH, rowH = 30, 30, 30
 		spaceUnit = float32(5.0) * scale
 	}
 
@@ -427,19 +431,19 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 		Spacing24:     scaleGridToken(sp24, scale, 16),
 		Spacing32:     scaleGridToken(sp32, scale, 24),
 		Spacing48:     scaleGridToken(sp48, scale, 36),
-		TextPage:      scaleToken(20, scale, 18),
-		TextSection:   scaleToken(14, scale, 13),
-		TextBody:      scaleToken(13, scale, 12),
-		TextProse:     scaleToken(14, scale, 12),
-		TextData:      scaleToken(13, scale, 11),
-		TextMeta:      scaleToken(12, scale, 10),
-		IconSm:        scaleEvenToken(14, scale, 12),
-		IconMd:        scaleEvenToken(16, scale, 14),
-		IconLg:        scaleEvenToken(18, scale, 16),
+		TextPage:      scaleToken(18, scale, 16),
+		TextSection:   scaleToken(13, scale, 12),
+		TextBody:      scaleToken(13, scale, 11),
+		TextProse:     scaleToken(13, scale, 12),
+		TextData:      scaleToken(12, scale, 11),
+		TextMeta:      scaleToken(11, scale, 10),
+		IconSm:        scaleEvenToken(12, scale, 12),
+		IconMd:        scaleEvenToken(14, scale, 12),
+		IconLg:        scaleEvenToken(16, scale, 14),
 		IconBoxSize:   scaleGridToken(20, scale, 20),
-		ButtonHeight:  scaleGridToken(btnH, scale, 24),
-		InputHeight:   scaleGridToken(inpH, scale, 24),
-		RowHeight:     scaleGridToken(rowH, scale, 24),
+		ButtonHeight:  scaleEvenToken(btnH, scale, 20),
+		InputHeight:   scaleEvenToken(inpH, scale, 20),
+		RowHeight:     scaleEvenToken(rowH, scale, 20),
 		ControlRadius: 6,
 		PanelRadius:   10,
 		DialogRadius:  14,
@@ -448,82 +452,149 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 	}
 
 	switch p {
-	case PresetWarm:
+	case PresetWarm: // 2B: Warm Alabaster × Mineral Celadon / Deep Botanical Pine-Jade × Song Celadon
 		if dark {
-			t.Canvas, t.Surface, t.Elevated = s.Hex("#171614"), s.Hex("#1e1d1a"), s.Hex("#242320")
-			t.RecessedWell = s.Hex("#12110f")
-			t.SelectedRow = s.Hex("#2c2a25")
-			t.Border, t.BorderStrong = s.Hex("#37352f"), s.Hex("#4a473f")
-			t.Text, t.TextMuted = s.Hex("#f2efe9"), s.Hex("#a9a49a")
-			t.Accent, t.AccentText = s.Hex("#f2efe9"), s.Hex("#171614")
-			t.AccentHover = t.Accent.MixOklab(s.RGB(255, 255, 255), 0.40)
-			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#eab354"), s.Hex("#e79a9c")
-			t.RailBackground, t.SidebarBackground = t.Canvas, t.Canvas
+			t.RailBackground, t.SidebarBackground = s.Hex("#0B1210"), s.Hex("#0F1815")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#121D1A"), s.Hex("#172420"), s.Hex("#1E2E29")
+			t.RecessedWell = s.Hex("#263933")
+			t.SelectedRow = s.Hex("#233630")
+			t.Text, t.TextMuted = s.Hex("#E9F1ED"), s.Hex("#8CA59C")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#6DC4B0"), s.Hex("#88D4C2"), s.Hex("#0B1210")
+			t.InfoText, t.InfoBg = s.Hex("#6DC4B0"), s.RGBA(109, 196, 176, 0.13)
+			t.SpecularRimTop = s.RGBA(148, 220, 202, 0.16)
+			t.Border = s.RGBA(160, 215, 198, 0.10)
+			t.BorderSubtle = s.RGBA(160, 215, 198, 0.07)
+			t.BorderStrong = s.RGBA(168, 224, 208, 0.22)
+			t.HairlineDivider = s.RGBA(160, 215, 198, 0.075)
+			t.ShadowAmbient = s.RGBA(3, 10, 8, 0.42)
+			t.ShadowColor = s.RGBA(2, 8, 6, 0.62)
+			t.AmbientGlow = s.RGBA(105, 196, 174, 0.045)
+			t.Warning, t.Danger, t.Success = s.Hex("#E37C54"), s.Hex("#E27C74"), s.Hex("#6DC4B0")
 		} else {
-			t.Canvas, t.Surface, t.Elevated = s.Hex("#f7f6f3"), s.Hex("#ffffff"), s.Hex("#faf9f7")
-			t.RecessedWell = s.Hex("#efede7")
-			t.SelectedRow = s.Hex("#edeae3")
-			t.Border, t.BorderStrong = s.Hex("#e7e3db"), s.Hex("#d6d0c5")
-			t.Text, t.TextMuted = s.Hex("#1c1b18"), s.Hex("#5f5a52")
-			t.Accent, t.AccentText = s.Hex("#262420"), s.Hex("#ffffff")
-			t.AccentHover = t.Accent.MixOklab(s.RGB(0, 0, 0), 0.22)
-			t.Success, t.Warning, t.Danger = s.Hex("#2f7a4f"), s.Hex("#b8670e"), s.Hex("#a3373a")
-			t.RailBackground, t.SidebarBackground = s.Hex("#f1efea"), s.Hex("#f1efea")
+			t.RailBackground, t.SidebarBackground = s.Hex("#ECE9E1"), s.Hex("#ECE9E1")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#F5F3EE"), s.Hex("#FCFBF8"), s.Hex("#F3F0E8")
+			t.RecessedWell = s.Hex("#ECE8DE")
+			t.SelectedRow = s.Hex("#E8E3D8")
+			t.Text, t.TextMuted = s.Hex("#1D1B18"), s.Hex("#736E65")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#2B6457"), s.Hex("#24554A"), s.Hex("#FCFBF8")
+			t.InfoText, t.InfoBg = s.Hex("#2B6457"), s.RGBA(43, 100, 87, 0.09)
+			t.SpecularRimTop = s.RGBA(255, 255, 252, 0.90)
+			t.Border = s.RGBA(29, 27, 24, 0.082)
+			t.BorderSubtle = s.RGBA(29, 27, 24, 0.055)
+			t.BorderStrong = s.RGBA(29, 27, 24, 0.16)
+			t.HairlineDivider = s.RGBA(29, 27, 24, 0.062)
+			t.ShadowAmbient = s.RGBA(29, 27, 24, 0.048)
+			t.ShadowColor = s.RGBA(29, 27, 24, 0.072)
+			t.AmbientGlow = s.Transparent
+			t.Warning, t.Danger, t.Success = s.Hex("#B8502A"), s.Hex("#B8443A"), s.Hex("#2B6457")
 		}
-	case PresetZinc:
+	case PresetAmber: // 2C: Mineral Stone × Burnished Amber / Warm Smoked Walnut × Braun Atelier Amber
 		if dark {
-			t.Canvas, t.Surface, t.Elevated = s.Hex("#0f1115"), s.Hex("#16181e"), s.Hex("#1e2129")
-			t.RecessedWell = s.Hex("#0b0c10")
-			t.SelectedRow = s.Hex("#262a34")
-			t.Border, t.BorderStrong = s.Hex("#262a35"), s.Hex("#383e4d")
-			t.Text, t.TextMuted = s.Hex("#f3f4f6"), s.Hex("#9ca3af")
-			t.Accent, t.AccentText = s.Hex("#e5e7eb"), s.Hex("#0f1115")
-			t.AccentHover = t.Accent.MixOklab(s.RGB(255, 255, 255), 0.45)
-			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#f0a52b"), s.Hex("#ed939b")
-			t.RailBackground, t.SidebarBackground = s.Hex("#0c0d10"), s.Hex("#12141a")
+			t.RailBackground, t.SidebarBackground = s.Hex("#110E0C"), s.Hex("#171310")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#1B1613"), s.Hex("#221C18"), s.Hex("#2A231E")
+			t.RecessedWell = s.Hex("#332A24")
+			t.SelectedRow = s.Hex("#2E2620")
+			t.Text, t.TextMuted = s.Hex("#F2EBE0"), s.Hex("#A39686")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#E59642"), s.Hex("#EDAF66"), s.Hex("#14100D")
+			t.InfoText, t.InfoBg = s.Hex("#E59642"), s.RGBA(229, 150, 66, 0.14)
+			t.SpecularRimTop = s.RGBA(255, 222, 175, 0.15)
+			t.Border = s.RGBA(235, 205, 170, 0.10)
+			t.BorderSubtle = s.RGBA(235, 205, 170, 0.07)
+			t.BorderStrong = s.RGBA(242, 215, 180, 0.22)
+			t.HairlineDivider = s.RGBA(235, 205, 170, 0.075)
+			t.ShadowAmbient = s.RGBA(10, 6, 3, 0.44)
+			t.ShadowColor = s.RGBA(6, 3, 1, 0.64)
+			t.AmbientGlow = s.RGBA(230, 152, 65, 0.045)
+			t.Warning, t.Danger, t.Success = s.Hex("#E59642"), s.Hex("#E36B5E"), s.Hex("#67AD84")
 		} else {
-			t.Canvas, t.Surface, t.Elevated = s.Hex("#f4f5f7"), s.Hex("#ffffff"), s.Hex("#eceef2")
-			t.RecessedWell = s.Hex("#e8eaef")
-			t.SelectedRow = s.Hex("#e5e7ec")
-			t.Border, t.BorderStrong = s.Hex("#e2e5ec"), s.Hex("#cbd0da")
-			t.Text, t.TextMuted = s.Hex("#111827"), s.Hex("#5c6370")
-			t.Accent, t.AccentText = s.Hex("#1f2430"), s.Hex("#ffffff")
-			t.AccentHover = t.Accent.MixOklab(s.RGB(0, 0, 0), 0.28)
-			t.Success, t.Warning, t.Danger = s.Hex("#18794e"), s.Hex("#c87010"), s.Hex("#c03641")
-			t.RailBackground, t.SidebarBackground = s.Hex("#eff1f4"), s.Hex("#f1f2f5")
+			t.RailBackground, t.SidebarBackground = s.Hex("#E9E8E4"), s.Hex("#E9E8E4")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#F2F1EE"), s.Hex("#FAF9F7"), s.Hex("#F0EFEA")
+			t.RecessedWell = s.Hex("#EAE8E2")
+			t.SelectedRow = s.Hex("#E6E4DD")
+			t.Text, t.TextMuted = s.Hex("#171718"), s.Hex("#6D6C68")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#171718"), s.Hex("#2A2A2C"), s.Hex("#FAF9F7")
+			t.InfoText, t.InfoBg = s.Hex("#B4631E"), s.RGBA(180, 99, 30, 0.10)
+			t.SpecularRimTop = s.RGBA(255, 255, 255, 0.90)
+			t.Border = s.RGBA(23, 23, 24, 0.082)
+			t.BorderSubtle = s.RGBA(23, 23, 24, 0.055)
+			t.BorderStrong = s.RGBA(23, 23, 24, 0.16)
+			t.HairlineDivider = s.RGBA(23, 23, 24, 0.062)
+			t.ShadowAmbient = s.RGBA(23, 23, 24, 0.048)
+			t.ShadowColor = s.RGBA(23, 23, 24, 0.072)
+			t.AmbientGlow = s.Transparent
+			t.Warning, t.Danger, t.Success = s.Hex("#B4631E"), s.Hex("#B53D37"), s.Hex("#367255")
 		}
-	default: // PresetPaper: 2026 Porcelain Mist (light) / Obsidian Liquid (dark) + Instrument Cobalt info
+	case PresetZinc: // 2D: Nordic Paper × Prussian Ink / Elevated Nordic Architectural Slate × Frosted Steel
 		if dark {
-			t.RailBackground, t.SidebarBackground = s.Hex("#090B10"), s.Hex("#0D1017")
-			t.Canvas, t.Surface, t.Elevated = s.Hex("#0F131B"), s.Hex("#151B26"), s.Hex("#1C2332")
-			t.RecessedWell = s.Hex("#0B0E14")
-			t.SelectedRow = s.Hex("#222C3F")
-			t.Text, t.TextMuted = s.Hex("#F3F6FB"), s.Hex("#8E9AB0")
-			t.Accent, t.AccentHover, t.AccentText = s.Hex("#F1F4F9"), s.Hex("#FFFFFF"), s.Hex("#10131A")
-			t.Border = s.RGBA(255, 255, 255, 0.075)
-			t.BorderSubtle = s.RGBA(255, 255, 255, 0.045)
-			t.BorderStrong = s.RGBA(255, 255, 255, 0.14)
-			t.HairlineDivider = s.RGBA(255, 255, 255, 0.055)
+			t.RailBackground, t.SidebarBackground = s.Hex("#13181E"), s.Hex("#181E26")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#1C232C"), s.Hex("#222B35"), s.Hex("#293440")
+			t.RecessedWell = s.Hex("#313E4C")
+			t.SelectedRow = s.Hex("#2B3744")
+			t.Text, t.TextMuted = s.Hex("#ECF1F6"), s.Hex("#92A2B3")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#8AB0CE"), s.Hex("#A8C6DD"), s.Hex("#11161C")
+			t.InfoText, t.InfoBg = s.Hex("#8AB0CE"), s.RGBA(138, 176, 206, 0.14)
+			t.SpecularRimTop = s.RGBA(210, 228, 248, 0.15)
+			t.Border = s.RGBA(190, 214, 238, 0.11)
+			t.BorderSubtle = s.RGBA(190, 214, 238, 0.075)
+			t.BorderStrong = s.RGBA(205, 226, 248, 0.24)
+			t.HairlineDivider = s.RGBA(190, 214, 238, 0.08)
+			t.ShadowAmbient = s.RGBA(8, 12, 18, 0.36)
+			t.ShadowColor = s.RGBA(6, 9, 14, 0.54)
+			t.AmbientGlow = s.RGBA(145, 180, 215, 0.045)
+			t.Warning, t.Danger, t.Success = s.Hex("#EA8679"), s.Hex("#E4827B"), s.Hex("#6FB89C")
+		} else {
+			t.RailBackground, t.SidebarBackground = s.Hex("#EAECEB"), s.Hex("#EAECEB")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#F3F4F3"), s.Hex("#FFFFFF"), s.Hex("#F6F7F7")
+			t.RecessedWell = s.Hex("#ECEFEE")
+			t.SelectedRow = s.Hex("#E5E9EC")
+			t.Text, t.TextMuted = s.Hex("#181D22"), s.Hex("#69727A")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#344E63"), s.Hex("#283E50"), s.Hex("#FFFFFF")
+			t.InfoText, t.InfoBg = s.Hex("#344E63"), s.RGBA(52, 78, 99, 0.09)
+			t.SpecularRimTop = s.RGBA(255, 255, 255, 0.92)
+			t.Border = s.RGBA(24, 29, 34, 0.082)
+			t.BorderSubtle = s.RGBA(24, 29, 34, 0.055)
+			t.BorderStrong = s.RGBA(24, 29, 34, 0.16)
+			t.HairlineDivider = s.RGBA(24, 29, 34, 0.062)
+			t.ShadowAmbient = s.RGBA(24, 29, 34, 0.046)
+			t.ShadowColor = s.RGBA(24, 29, 34, 0.07)
+			t.AmbientGlow = s.Transparent
+			t.Warning, t.Danger, t.Success = s.Hex("#B35C32"), s.Hex("#B3473B"), s.Hex("#37715B")
+		}
+	default: // PresetPaper: 2A — Cold Porcelain Mercury / True OLED Obsidian × Machined Titanium (0% AI blue)
+		if dark {
+			t.RailBackground, t.SidebarBackground = s.Hex("#070708"), s.Hex("#0B0B0D")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#0E0E10"), s.Hex("#131316"), s.Hex("#1A1A1E")
+			t.RecessedWell = s.Hex("#222227")
+			t.SelectedRow = s.Hex("#222227")
+			t.Text, t.TextMuted = s.Hex("#F2F2F4"), s.Hex("#888890")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#EAEAEF"), s.Hex("#FFFFFF"), s.Hex("#0D0D0F")
+			t.InfoText, t.InfoBg = s.Hex("#EAEAEF"), s.RGBA(234, 234, 239, 0.10)
 			t.SpecularRimTop = s.RGBA(255, 255, 255, 0.13)
-			t.ShadowAmbient = s.RGBA(0, 0, 0, 0.38)
-			t.ShadowColor = s.RGBA(0, 0, 0, 0.56)
-			t.Success, t.Warning, t.Danger = s.Hex("#65c996"), s.Hex("#f0a52b"), s.Hex("#f08e96")
-			t.InfoText, t.InfoBg = s.Hex("#60A5FA"), s.RGBA(96, 165, 250, 0.13)
+			t.Border = s.RGBA(255, 255, 255, 0.08)
+			t.BorderSubtle = s.RGBA(255, 255, 255, 0.055)
+			t.BorderStrong = s.RGBA(255, 255, 255, 0.19)
+			t.HairlineDivider = s.RGBA(255, 255, 255, 0.06)
+			t.ShadowAmbient = s.RGBA(0, 0, 0, 0.48)
+			t.ShadowColor = s.RGBA(0, 0, 0, 0.72)
+			t.AmbientGlow = s.RGBA(255, 255, 255, 0.03)
+			t.Warning, t.Danger, t.Success = s.Hex("#E06B4D"), s.Hex("#E06B66"), s.Hex("#52A67A")
 		} else {
-			t.RailBackground, t.SidebarBackground = s.Hex("#ECEFF4"), s.Hex("#F2F4F8")
-			t.Canvas, t.Surface, t.Elevated = s.Hex("#F7F8FB"), s.Hex("#FFFFFF"), s.Hex("#F0F3F8")
-			t.RecessedWell = s.Hex("#E7ECF3")
-			t.SelectedRow = s.Hex("#E4EBF5")
-			t.Text, t.TextMuted = s.Hex("#11141B"), s.Hex("#636B7A")
-			t.Accent, t.AccentHover, t.AccentText = s.Hex("#141821"), s.Hex("#252B3B"), s.Hex("#FFFFFF")
-			t.Border = s.RGBA(15, 23, 42, 0.065)
-			t.BorderSubtle = s.RGBA(15, 23, 42, 0.04)
-			t.BorderStrong = s.RGBA(15, 23, 42, 0.14)
-			t.HairlineDivider = s.RGBA(15, 23, 42, 0.05)
-			t.ShadowAmbient = s.RGBA(15, 23, 42, 0.045)
-			t.ShadowColor = s.RGBA(15, 23, 42, 0.10)
-			t.Success, t.Warning, t.Danger = s.Hex("#0F8A5F"), s.Hex("#B45309"), s.Hex("#DC2626")
-			t.InfoText, t.InfoBg = s.Hex("#2563EB"), s.RGBA(37, 99, 235, 0.085)
+			t.RailBackground, t.SidebarBackground = s.Hex("#EDEDEB"), s.Hex("#EDEDEB")
+			t.Canvas, t.Surface, t.Elevated = s.Hex("#F4F4F3"), s.Hex("#FFFFFF"), s.Hex("#F7F7F5")
+			t.RecessedWell = s.Hex("#F0F0EE")
+			t.SelectedRow = s.Hex("#E9E9E7")
+			t.Text, t.TextMuted = s.Hex("#141416"), s.Hex("#6E6E73")
+			t.Accent, t.AccentHover, t.AccentText = s.Hex("#18181B"), s.Hex("#27272A"), s.Hex("#FFFFFF")
+			t.InfoText, t.InfoBg = s.Hex("#18181B"), s.RGBA(24, 24, 27, 0.07)
+			t.SpecularRimTop = s.RGBA(255, 255, 255, 0.92)
+			t.Border = s.RGBA(20, 20, 22, 0.082)
+			t.BorderSubtle = s.RGBA(20, 20, 22, 0.055)
+			t.BorderStrong = s.RGBA(20, 20, 22, 0.16)
+			t.HairlineDivider = s.RGBA(20, 20, 22, 0.062)
+			t.ShadowAmbient = s.RGBA(20, 20, 22, 0.048)
+			t.ShadowColor = s.RGBA(20, 20, 22, 0.072)
+			t.AmbientGlow = s.Transparent
+			t.Warning, t.Danger, t.Success = s.Hex("#B84323"), s.Hex("#B83B37"), s.Hex("#2E6F4E")
 		}
 	}
 	return populateAliases(t)
@@ -637,6 +708,9 @@ func populateAliases(t Tokens) Tokens {
 	}
 	if !t.InfoText.IsSet() {
 		t.InfoText = t.Accent
+	}
+	if !t.AmbientGlow.IsSet() {
+		t.AmbientGlow = s.Transparent
 	}
 	t.CodeBg = t.Elevated
 	return t

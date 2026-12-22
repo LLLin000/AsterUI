@@ -1,11 +1,31 @@
 package tokens
 
 import (
+	"math"
 	"testing"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+func relLuminance(c s.Color) float64 {
+	lin := func(u uint8) float64 {
+		v := float64(u) / 255.0
+		if v <= 0.03928 {
+			return v / 12.92
+		}
+		return math.Pow((v+0.055)/1.055, 2.4)
+	}
+	return 0.2126*lin(c.R) + 0.7152*lin(c.G) + 0.0722*lin(c.B)
+}
+
+func contrastRatio(a, b s.Color) float64 {
+	la, lb := relLuminance(a), relLuminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
 
 func resetDefaults() {
 	SetActiveLook(PresetPaper, true)
@@ -17,7 +37,7 @@ func resetDefaults() {
 func TestRequiredTokensSet(t *testing.T) {
 	defer resetDefaults()
 
-	for _, preset := range []Preset{PresetPaper, PresetZinc, PresetWarm} {
+	for _, preset := range []Preset{PresetPaper, PresetWarm, PresetAmber, PresetZinc} {
 		for _, dark := range []bool{false, true} {
 			tok := TokensFor(preset, dark, true)
 			checks := []struct {
@@ -99,13 +119,24 @@ func TestStrict4pxGridAndDensity(t *testing.T) {
 				{"Spacing32", tok.Spacing32},
 				{"Spacing48", tok.Spacing48},
 				{"IconBoxSize", tok.IconBoxSize},
-				{"ButtonHeight", tok.ButtonHeight},
-				{"InputHeight", tok.InputHeight},
-				{"RowHeight", tok.RowHeight},
 			}
 			for _, g := range gridVals {
 				if g.val <= 0 || g.val%4 != 0 {
 					t.Errorf("density=%s scale=%g: %s=%d is not aligned to 4px", density, scale, g.name, g.val)
+				}
+			}
+
+			evenControlVals := []struct {
+				name string
+				val  int
+			}{
+				{"ButtonHeight", tok.ButtonHeight},
+				{"InputHeight", tok.InputHeight},
+				{"RowHeight", tok.RowHeight},
+			}
+			for _, cv := range evenControlVals {
+				if cv.val <= 0 || cv.val%2 != 0 {
+					t.Errorf("density=%s scale=%g: %s=%d is not an even positive pixel height", density, scale, cv.name, cv.val)
 				}
 			}
 
@@ -137,31 +168,36 @@ func TestStrict4pxGridAndDensity(t *testing.T) {
 		t.Fatalf("unexpected radii: control=%d panel=%d dialog=%d pill=%d",
 			def.ControlRadius, def.PanelRadius, def.DialogRadius, def.PillRadius)
 	}
-	if def.TextPage != 20 || def.TextSection != 14 || def.TextBody != 13 || def.TextProse != 14 || def.TextData != 13 || def.TextMeta != 12 {
+	if def.TextPage != 18 || def.TextSection != 13 || def.TextBody != 13 || def.TextProse != 13 || def.TextData != 12 || def.TextMeta != 11 {
 		t.Fatalf("unexpected typography scale: page=%d section=%d body=%d prose=%d data=%d meta=%d",
 			def.TextPage, def.TextSection, def.TextBody, def.TextProse, def.TextData, def.TextMeta)
 	}
-	if def.IconSm != 14 || def.IconMd != 16 || def.IconLg != 18 || def.IconBoxSize != 20 {
+	if def.IconSm != 12 || def.IconMd != 14 || def.IconLg != 16 || def.IconBoxSize != 20 {
 		t.Fatalf("unexpected icon sizes: sm=%d md=%d lg=%d box=%d",
 			def.IconSm, def.IconMd, def.IconLg, def.IconBoxSize)
 	}
-	if def.ButtonHeight != 28 || def.InputHeight != 28 || def.RowHeight != 28 {
+	if def.ButtonHeight != 26 || def.InputHeight != 26 || def.RowHeight != 24 {
 		t.Fatalf("unexpected default control heights: btn=%d inp=%d row=%d",
 			def.ButtonHeight, def.InputHeight, def.RowHeight)
 	}
 
 	comp := TokensForConfig(PresetPaper, DensityCompact, false, true, 1.0)
-	if comp.ButtonHeight != 24 || comp.InputHeight != 24 || comp.RowHeight != 24 {
+	if comp.ButtonHeight != 22 || comp.InputHeight != 22 || comp.RowHeight != 22 {
 		t.Fatalf("unexpected compact control heights: btn=%d inp=%d row=%d",
 			comp.ButtonHeight, comp.InputHeight, comp.RowHeight)
 	}
 	comf := TokensForConfig(PresetPaper, DensityComfortable, false, true, 1.0)
-	if comf.ButtonHeight != 32 || comf.InputHeight != 32 || comf.RowHeight != 36 {
+	if comf.ButtonHeight != 30 || comf.InputHeight != 30 || comf.RowHeight != 30 {
 		t.Fatalf("unexpected comfortable control heights: btn=%d inp=%d row=%d",
 			comf.ButtonHeight, comf.InputHeight, comf.RowHeight)
 	}
+	if !(comp.ButtonHeight < def.ButtonHeight && def.ButtonHeight < comf.ButtonHeight &&
+		comp.InputHeight < def.InputHeight && def.InputHeight < comf.InputHeight &&
+		comp.RowHeight < def.RowHeight && def.RowHeight < comf.RowHeight) {
+		t.Fatalf("expected compact < default < comfortable control heights")
+	}
 
-	// Verify MyGo Theme base FontSize (13px TextData) and density-scaled Spacing (3/4/5).
+	// Verify MyGo Theme base FontSize (12px TextData) and density-scaled Spacing (3/4/5).
 	for _, tc := range []struct {
 		density Density
 		wantSp  float32
@@ -198,93 +234,95 @@ func TestConcentricRadius(t *testing.T) {
 	}
 }
 
-func TestPresetPaperV2Palette(t *testing.T) {
+func TestFourMaterialPresetsLightAndDark(t *testing.T) {
 	defer resetDefaults()
 
-	light := TokensForConfig(PresetPaper, DensityDefault, false, true, 1.0)
-	lightChecks := []struct {
-		name string
-		got  s.Color
-		want s.Color
-	}{
-		{"RailBackground", light.RailBackground, s.Hex("#ECEFF4")},
-		{"SidebarBackground", light.SidebarBackground, s.Hex("#F2F4F8")},
-		{"Canvas", light.Canvas, s.Hex("#F7F8FB")},
-		{"Surface", light.Surface, s.Hex("#FFFFFF")},
-		{"Elevated", light.Elevated, s.Hex("#F0F3F8")},
-		{"RecessedWell", light.RecessedWell, s.Hex("#E7ECF3")},
-		{"SelectedRow", light.SelectedRow, s.Hex("#E4EBF5")},
-		{"Text", light.Text, s.Hex("#11141B")},
-		{"TextMuted", light.TextMuted, s.Hex("#636B7A")},
-		{"Accent", light.Accent, s.Hex("#141821")},
-		{"AccentHover", light.AccentHover, s.Hex("#252B3B")},
-		{"AccentText", light.AccentText, s.Hex("#FFFFFF")},
-		{"Border", light.Border, s.RGBA(15, 23, 42, 0.065)},
-		{"Fill1", light.Fill1, s.RGBA(24, 26, 44, 0.03)},
-		{"Fill2", light.Fill2, s.RGBA(24, 26, 44, 0.06)},
-		{"Fill3", light.Fill3, s.RGBA(24, 26, 44, 0.10)},
-		{"Fill4", light.Fill4, s.RGBA(24, 26, 44, 0.15)},
-		{"Line1", light.Line1, s.RGBA(24, 26, 44, 0.06)},
-		{"Line2", light.Line2, s.RGBA(24, 26, 44, 0.09)},
-		{"Line3", light.Line3, s.RGBA(24, 26, 44, 0.14)},
-		{"Line4", light.Line4, s.RGBA(24, 26, 44, 0.22)},
-		{"BorderSubtle", light.BorderSubtle, s.RGBA(15, 23, 42, 0.04)},
-		{"BorderStrong", light.BorderStrong, s.RGBA(15, 23, 42, 0.14)},
-		{"HairlineDivider", light.HairlineDivider, s.RGBA(15, 23, 42, 0.05)},
-		{"ShadowAmbient", light.ShadowAmbient, s.RGBA(15, 23, 42, 0.045)},
-		{"ShadowColor", light.ShadowColor, s.RGBA(15, 23, 42, 0.10)},
-		{"Success", light.Success, s.Hex("#0F8A5F")},
-		{"Warning", light.Warning, s.Hex("#B45309")},
-		{"Danger", light.Danger, s.Hex("#DC2626")},
-		{"InfoText", light.InfoText, s.Hex("#2563EB")},
-		{"InfoBg", light.InfoBg, s.RGBA(37, 99, 235, 0.085)},
+	type expectation struct {
+		preset   Preset
+		dark     bool
+		rail     string
+		sidebar  string
+		canvas   string
+		surface  string
+		elevated string
+		well     string
+		selected string
+		text     string
+		muted    string
+		accent   string
+		accText  string
+		infoText string
+		warn     string
+		danger   string
+		success  string
 	}
-	for _, c := range lightChecks {
-		if c.got != c.want {
-			t.Errorf("PresetPaper light %s = %+v, want %+v", c.name, c.got, c.want)
+
+	cases := []expectation{
+		{PresetPaper, false, "#EDEDEB", "#EDEDEB", "#F4F4F3", "#FFFFFF", "#F7F7F5", "#F0F0EE", "#E9E9E7", "#141416", "#6E6E73", "#18181B", "#FFFFFF", "#18181B", "#B84323", "#B83B37", "#2E6F4E"},
+		{PresetPaper, true, "#070708", "#0B0B0D", "#0E0E10", "#131316", "#1A1A1E", "#222227", "#222227", "#F2F2F4", "#888890", "#EAEAEF", "#0D0D0F", "#EAEAEF", "#E06B4D", "#E06B66", "#52A67A"},
+		{PresetWarm, false, "#ECE9E1", "#ECE9E1", "#F5F3EE", "#FCFBF8", "#F3F0E8", "#ECE8DE", "#E8E3D8", "#1D1B18", "#736E65", "#2B6457", "#FCFBF8", "#2B6457", "#B8502A", "#B8443A", "#2B6457"},
+		{PresetWarm, true, "#0B1210", "#0F1815", "#121D1A", "#172420", "#1E2E29", "#263933", "#233630", "#E9F1ED", "#8CA59C", "#6DC4B0", "#0B1210", "#6DC4B0", "#E37C54", "#E27C74", "#6DC4B0"},
+		{PresetAmber, false, "#E9E8E4", "#E9E8E4", "#F2F1EE", "#FAF9F7", "#F0EFEA", "#EAE8E2", "#E6E4DD", "#171718", "#6D6C68", "#171718", "#FAF9F7", "#B4631E", "#B4631E", "#B53D37", "#367255"},
+		{PresetAmber, true, "#110E0C", "#171310", "#1B1613", "#221C18", "#2A231E", "#332A24", "#2E2620", "#F2EBE0", "#A39686", "#E59642", "#14100D", "#E59642", "#E59642", "#E36B5E", "#67AD84"},
+		{PresetZinc, false, "#EAECEB", "#EAECEB", "#F3F4F3", "#FFFFFF", "#F6F7F7", "#ECEFEE", "#E5E9EC", "#181D22", "#69727A", "#344E63", "#FFFFFF", "#344E63", "#B35C32", "#B3473B", "#37715B"},
+		{PresetZinc, true, "#13181E", "#181E26", "#1C232C", "#222B35", "#293440", "#313E4C", "#2B3744", "#ECF1F6", "#92A2B3", "#8AB0CE", "#11161C", "#8AB0CE", "#EA8679", "#E4827B", "#6FB89C"},
+	}
+
+	for _, tc := range cases {
+		tok := TokensForConfig(tc.preset, DensityDefault, tc.dark, true, 1.0)
+		checks := []struct {
+			name string
+			got  s.Color
+			want string
+		}{
+			{"RailBackground", tok.RailBackground, tc.rail},
+			{"SidebarBackground", tok.SidebarBackground, tc.sidebar},
+			{"Canvas", tok.Canvas, tc.canvas},
+			{"Surface", tok.Surface, tc.surface},
+			{"Elevated", tok.Elevated, tc.elevated},
+			{"RecessedWell", tok.RecessedWell, tc.well},
+			{"SelectedRow", tok.SelectedRow, tc.selected},
+			{"Text", tok.Text, tc.text},
+			{"TextMuted", tok.TextMuted, tc.muted},
+			{"Accent", tok.Accent, tc.accent},
+			{"AccentText", tok.AccentText, tc.accText},
+			{"InfoText", tok.InfoText, tc.infoText},
+			{"Warning", tok.Warning, tc.warn},
+			{"Danger", tok.Danger, tc.danger},
+			{"Success", tok.Success, tc.success},
+		}
+		for _, ch := range checks {
+			if ch.got != s.Hex(ch.want) {
+				t.Errorf("preset=%s dark=%t %s = %+v, want %s", tc.preset, tc.dark, ch.name, ch.got, ch.want)
+			}
+		}
+
+		// AmbientGlow: transparent in light, subtle non-zero glow in dark.
+		if tc.dark && tok.AmbientGlow.A == 0 {
+			t.Errorf("preset=%s dark=true: expected non-zero AmbientGlow", tc.preset)
+		}
+		if !tc.dark && tok.AmbientGlow.A != 0 {
+			t.Errorf("preset=%s dark=false: expected transparent AmbientGlow, got %+v", tc.preset, tok.AmbientGlow)
+		}
+
+		// WCAG AA contrast sanity checks.
+		if r := contrastRatio(tok.Text, tok.Surface); r < 7.0 {
+			t.Errorf("preset=%s dark=%t: Text/Surface contrast=%.2f, want >= 7.0", tc.preset, tc.dark, r)
+		}
+		if r := contrastRatio(tok.TextMuted, tok.Surface); r < 4.5 {
+			t.Errorf("preset=%s dark=%t: TextMuted/Surface contrast=%.2f, want >= 4.5", tc.preset, tc.dark, r)
+		}
+		if r := contrastRatio(tok.AccentText, tok.Accent); r < 4.5 {
+			t.Errorf("preset=%s dark=%t: AccentText/Accent contrast=%.2f, want >= 4.5", tc.preset, tc.dark, r)
 		}
 	}
 
-	dark := TokensForConfig(PresetPaper, DensityDefault, true, true, 1.0)
-	darkChecks := []struct {
-		name string
-		got  s.Color
-		want s.Color
-	}{
-		{"RailBackground", dark.RailBackground, s.Hex("#090B10")},
-		{"SidebarBackground", dark.SidebarBackground, s.Hex("#0D1017")},
-		{"Canvas", dark.Canvas, s.Hex("#0F131B")},
-		{"Surface", dark.Surface, s.Hex("#151B26")},
-		{"Elevated", dark.Elevated, s.Hex("#1C2332")},
-		{"RecessedWell", dark.RecessedWell, s.Hex("#0B0E14")},
-		{"SelectedRow", dark.SelectedRow, s.Hex("#222C3F")},
-		{"Text", dark.Text, s.Hex("#F3F6FB")},
-		{"TextMuted", dark.TextMuted, s.Hex("#8E9AB0")},
-		{"Accent", dark.Accent, s.Hex("#F1F4F9")},
-		{"AccentHover", dark.AccentHover, s.Hex("#FFFFFF")},
-		{"AccentText", dark.AccentText, s.Hex("#10131A")},
-		{"Border", dark.Border, s.RGBA(255, 255, 255, 0.075)},
-		{"Fill1", dark.Fill1, s.RGBA(255, 255, 255, 0.03)},
-		{"Fill2", dark.Fill2, s.RGBA(255, 255, 255, 0.06)},
-		{"Fill3", dark.Fill3, s.RGBA(255, 255, 255, 0.10)},
-		{"Fill4", dark.Fill4, s.RGBA(255, 255, 255, 0.15)},
-		{"Line1", dark.Line1, s.RGBA(255, 255, 255, 0.07)},
-		{"Line2", dark.Line2, s.RGBA(255, 255, 255, 0.10)},
-		{"Line3", dark.Line3, s.RGBA(255, 255, 255, 0.15)},
-		{"Line4", dark.Line4, s.RGBA(255, 255, 255, 0.24)},
-		{"BorderSubtle", dark.BorderSubtle, s.RGBA(255, 255, 255, 0.045)},
-		{"BorderStrong", dark.BorderStrong, s.RGBA(255, 255, 255, 0.14)},
-		{"HairlineDivider", dark.HairlineDivider, s.RGBA(255, 255, 255, 0.055)},
-		{"SpecularRimTop", dark.SpecularRimTop, s.RGBA(255, 255, 255, 0.13)},
-		{"ShadowAmbient", dark.ShadowAmbient, s.RGBA(0, 0, 0, 0.38)},
-		{"ShadowColor", dark.ShadowColor, s.RGBA(0, 0, 0, 0.56)},
-		{"InfoText", dark.InfoText, s.Hex("#60A5FA")},
-		{"InfoBg", dark.InfoBg, s.RGBA(96, 165, 250, 0.13)},
+	// Backward compatibility: unknown/legacy presets fall back to PresetPaper.
+	if got := TokensForConfig("obsidian", DensityDefault, false, true, 1.0); got.Preset != PresetPaper {
+		t.Errorf("legacy preset 'obsidian' mapped to %q, want %q", got.Preset, PresetPaper)
 	}
-	for _, c := range darkChecks {
-		if c.got != c.want {
-			t.Errorf("PresetPaper dark %s = %+v, want %+v", c.name, c.got, c.want)
-		}
+	if got := TokensForConfig("amber", DensityDefault, false, true, 1.0); got.Preset != PresetAmber {
+		t.Errorf("preset 'amber' mapped to %q, want %q", got.Preset, PresetAmber)
 	}
 }
 
