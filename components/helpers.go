@@ -34,9 +34,18 @@ var (
 	)
 )
 
-// Tokens returns the AsterUI Tokens matching the current window's theme,
-// falling back to LightTokens when called outside a window context.
+// Tokens returns the AsterUI Tokens matching the current window's theme
+// without subscribing to theme signal updates, so calling it during view
+// construction or Draw never triggers an untracked-read warning.
+// Reactive style bindings inside this package use trackedTokens() instead.
 func Tokens() tokens.Tokens {
+	return peekTokens()
+}
+
+// trackedTokens returns the AsterUI Tokens while subscribing to the current
+// window's theme signal. Call ONLY inside reactive bindings (e.g. s.Dynamic,
+// ui.Memo, ui.Effect, ui.DynamicOn keys).
+func trackedTokens() tokens.Tokens {
 	if c := ui.Current(); c != nil {
 		return tokens.GetTokens(c.Theme())
 	}
@@ -57,7 +66,7 @@ func peekTokens() tokens.Tokens {
 // (Hover, Pressed, Checked, Disabled) constant inside each evaluated bundle.
 func themeStyle(fn func(tok tokens.Tokens) s.Attr) s.Attr {
 	return s.Dynamic(func() s.Attr {
-		return fn(Tokens())
+		return fn(trackedTokens())
 	})
 }
 
