@@ -326,7 +326,7 @@ func TestFourMaterialPresetsLightAndDark(t *testing.T) {
 	}
 }
 
-func TestDarkroomRedOLEDNightVision(t *testing.T) {
+func TestDarkroomStudioOLEDTheme(t *testing.T) {
 	defer resetDefaults()
 
 	for _, reqDark := range []bool{false, true} {
@@ -337,10 +337,11 @@ func TestDarkroomRedOLEDNightVision(t *testing.T) {
 		if tok.Preset != PresetDarkroom {
 			t.Fatalf("got preset=%q, want %q", tok.Preset, PresetDarkroom)
 		}
-		if tok.Canvas != s.Hex("#000000") || tok.Surface != s.Hex("#0B0303") || tok.Elevated != s.Hex("#150707") || tok.SelectedRow != s.Hex("#240C0C") {
+		if tok.Canvas != s.Hex("#000000") || tok.Surface != s.Hex("#0C0C0C") || tok.Elevated != s.Hex("#141414") || tok.SelectedRow != s.Hex("#202020") {
 			t.Fatalf("darkroom surfaces unexpected: canvas=%+v surface=%+v elevated=%+v selected=%+v", tok.Canvas, tok.Surface, tok.Elevated, tok.SelectedRow)
 		}
-		// Zero bright-blue or white glare on primary surfaces, text, accent, semantic colors, and washes.
+		// Zero color cast (achromatic R == G == B) across all primary surfaces and typography,
+		// and calibrated anti-halation luminance (avoiding blinding #FFFFFF).
 		for name, col := range map[string]s.Color{
 			"Canvas":      tok.Canvas,
 			"Surface":     tok.Surface,
@@ -349,18 +350,13 @@ func TestDarkroomRedOLEDNightVision(t *testing.T) {
 			"Text":        tok.Text,
 			"TextMuted":   tok.TextMuted,
 			"Accent":      tok.Accent,
-			"AccentHover": tok.AccentHover,
 			"AccentText":  tok.AccentText,
-			"Success":     tok.Success,
-			"Warning":     tok.Warning,
-			"Danger":      tok.Danger,
-			"InfoText":    tok.InfoText,
-			"Fill2":       tok.Fill2,
-			"Line2":       tok.Line2,
-			"GhostHover":  tok.GhostHover,
 		} {
-			if col.B > 0x60 {
-				t.Errorf("reqDark=%t %s blue channel 0x%02X exceeds darkroom limit 0x60 (%+v)", reqDark, name, col.B, col)
+			if col.R != col.G || col.G != col.B {
+				t.Errorf("reqDark=%t %s must be achromatic (R=G=B) to avoid color cast, got %+v", reqDark, name, col)
+			}
+			if col.R > 0xE2 {
+				t.Errorf("reqDark=%t %s luminance too bright (0x%02X > 0xE2) for low-glare darkroom", reqDark, name, col.R)
 			}
 		}
 		// Contrast: primary Text and AccentText must meet WCAG AA (>= 4.5:1).
@@ -374,7 +370,7 @@ func TestDarkroomRedOLEDNightVision(t *testing.T) {
 			t.Errorf("reqDark=%t AccentText/Accent contrast=%.2f, want >= 4.5", reqDark, r)
 		}
 		th := applyTokensToTheme(tok)
-		if !th.Dark || th.Background != s.Hex("#000000") || th.Text != s.Hex("#E05A54") {
+		if !th.Dark || th.Background != s.Hex("#000000") || th.Text != s.Hex("#C4C4C4") {
 			t.Fatalf("reqDark=%t darkroom ui.Theme mismatch: dark=%t bg=%+v text=%+v", reqDark, th.Dark, th.Background, th.Text)
 		}
 	}

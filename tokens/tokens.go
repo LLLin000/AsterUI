@@ -455,24 +455,24 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 	}
 
 	switch p {
-	case PresetDarkroom: // 630nm Darkroom Red OLED Night-Vision — ALWAYS resolves to pure black × warm red
+	case PresetDarkroom: // True Black Studio Darkroom (DaVinci Resolve / Capture One / Obsidian OLED): R=G=B zero color cast, anti-halation low glare
 		t.Dark = true
-		t.RailBackground, t.SidebarBackground = s.Hex("#000000"), s.Hex("#050101")
-		t.Canvas, t.Surface, t.Elevated = s.Hex("#000000"), s.Hex("#0B0303"), s.Hex("#150707")
-		t.RecessedWell = s.Hex("#1C0909")
-		t.SelectedRow = s.Hex("#240C0C")
-		t.Text, t.TextMuted = s.Hex("#E05A54"), s.Hex("#943B37")
-		t.Accent, t.AccentHover, t.AccentText = s.Hex("#D94841"), s.Hex("#EE5A52"), s.Hex("#000000")
-		t.InfoText, t.InfoBg = s.Hex("#E05A54"), s.RGBA(224, 90, 84, 0.12)
-		t.SpecularRimTop = s.RGBA(224, 90, 84, 0.18)
-		t.Border = s.RGBA(224, 90, 84, 0.14)
-		t.BorderSubtle = s.Hex("#260E0E")
-		t.BorderStrong = s.RGBA(224, 90, 84, 0.28)
-		t.HairlineDivider = s.RGBA(224, 90, 84, 0.14)
-		t.ShadowAmbient = s.RGBA(0, 0, 0, 0.72)
-		t.ShadowColor = s.RGBA(0, 0, 0, 0.88)
-		t.AmbientGlow = s.RGBA(217, 72, 65, 0.04)
-		t.Warning, t.Danger, t.Success = s.Hex("#D47A38"), s.Hex("#EE5A52"), s.Hex("#B86B35")
+		t.RailBackground, t.SidebarBackground = s.Hex("#000000"), s.Hex("#060606")
+		t.Canvas, t.Surface, t.Elevated = s.Hex("#000000"), s.Hex("#0C0C0C"), s.Hex("#141414")
+		t.RecessedWell = s.Hex("#1A1A1A")
+		t.SelectedRow = s.Hex("#202020")
+		t.Text, t.TextMuted = s.Hex("#C4C4C4"), s.Hex("#737373")
+		t.Accent, t.AccentHover, t.AccentText = s.Hex("#D0D0D0"), s.Hex("#E2E2E2"), s.Hex("#0A0A0A")
+		t.InfoText, t.InfoBg = s.Hex("#C4C4C4"), s.RGBA(255, 255, 255, 0.07)
+		t.SpecularRimTop = s.RGBA(255, 255, 255, 0.11)
+		t.Border = s.RGBA(255, 255, 255, 0.065)
+		t.BorderSubtle = s.RGBA(255, 255, 255, 0.04)
+		t.BorderStrong = s.RGBA(255, 255, 255, 0.14)
+		t.HairlineDivider = s.RGBA(255, 255, 255, 0.055)
+		t.ShadowAmbient = s.RGBA(0, 0, 0, 0.68)
+		t.ShadowColor = s.RGBA(0, 0, 0, 0.86)
+		t.AmbientGlow = s.Transparent
+		t.Warning, t.Danger, t.Success = s.Hex("#C48A47"), s.Hex("#C4605C"), s.Hex("#5A9E78")
 	case PresetWarm: // 2B: Warm Alabaster × Mineral Celadon / Deep Botanical Pine-Jade × Song Celadon
 		if dark {
 			t.RailBackground, t.SidebarBackground = s.Hex("#0B1210"), s.Hex("#0F1815")
@@ -632,21 +632,21 @@ func populateAliases(t Tokens) Tokens {
 	}
 	if t.Dark {
 		if t.Preset == PresetDarkroom {
-			// Keep all translucent washes, hairlines, and rims strictly inside 630nm warm red.
-			t.Fill1 = s.RGBA(224, 90, 84, 0.03)
-			t.Fill2 = s.RGBA(224, 90, 84, 0.06)
-			t.Fill3 = s.RGBA(224, 90, 84, 0.10)
-			t.Fill4 = s.RGBA(224, 90, 84, 0.15)
-			t.Line1 = s.RGBA(224, 90, 84, 0.08)
-			t.Line2 = s.RGBA(224, 90, 84, 0.14)
-			t.Line3 = s.RGBA(224, 90, 84, 0.22)
-			t.Line4 = s.RGBA(224, 90, 84, 0.30)
-			t.TopHighlight = s.RGBA(224, 90, 84, 0.08)
-			t.SpecularRim = s.RGBA(224, 90, 84, 0.10)
-			t.SpecularRimBottom = s.RGBA(224, 90, 84, 0.04)
-			t.GhostHover = s.RGBA(224, 90, 84, 0.08)
-			t.GhostActive = s.RGBA(224, 90, 84, 0.14)
-			t.TableStripe = s.RGBA(224, 90, 84, 0.03)
+			// Whisper-quiet achromatic washes & hairlines (DaVinci Resolve / Capture One studio darkroom).
+			t.Fill1 = s.RGBA(255, 255, 255, 0.025)
+			t.Fill2 = s.RGBA(255, 255, 255, 0.045)
+			t.Fill3 = s.RGBA(255, 255, 255, 0.075)
+			t.Fill4 = s.RGBA(255, 255, 255, 0.11)
+			t.Line1 = s.RGBA(255, 255, 255, 0.05)
+			t.Line2 = s.RGBA(255, 255, 255, 0.075)
+			t.Line3 = s.RGBA(255, 255, 255, 0.12)
+			t.Line4 = s.RGBA(255, 255, 255, 0.18)
+			t.TopHighlight = s.RGBA(255, 255, 255, 0.05)
+			t.SpecularRim = s.RGBA(255, 255, 255, 0.06)
+			t.SpecularRimBottom = s.RGBA(255, 255, 255, 0.025)
+			t.GhostHover = s.RGBA(255, 255, 255, 0.055)
+			t.GhostActive = s.RGBA(255, 255, 255, 0.095)
+			t.TableStripe = s.RGBA(255, 255, 255, 0.02)
 		} else {
 			t.Fill1 = s.RGBA(255, 255, 255, 0.03)
 			t.Fill2 = s.RGBA(255, 255, 255, 0.06)
