@@ -189,15 +189,15 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V, shortcut ...string) ui
 	return anchor
 }
 
-// Toasts installs AsterUI's styled toast viewport in the current view.
-// Trigger toasts via PushToast, ToastMessage, or ui.Current().AddToast.
+// Toasts installs AsterUI's unified top-right floating dark pill toast viewport.
+// Trigger non-blocking toasts via PushToast, ToastMessage, or ui.Current().AddToast.
 func Toasts() {
 	ui.ToastViewportBase(func(v ui.Element) {
 		v.Style(
 			s.Position(s.Absolute),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				return s.Of(
-					s.Bottom(float32(tok.Spacing48)+float32(tok.Spacing12)),
+					s.Top(float32(tok.Spacing48)+float32(tok.Spacing8)),
 					s.Right(float32(tok.Spacing16)),
 					s.Gap(float32(tok.Spacing8)),
 					s.Align(s.End),
@@ -215,30 +215,26 @@ func Toasts() {
 			s.Direction(s.Horizontal),
 			s.Align(s.Center),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
-				borderAttr := tokens.TopLitBorder(tok, 1)
-				shadowAttr := s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowColor})
-				switch t.Type {
-				case "error":
-					borderAttr = s.Of(s.BorderWidth(1), s.BorderColor(tok.Danger))
-				case "warning":
-					borderAttr = s.Of(s.BorderWidth(1), s.BorderColor(tok.Warning))
-				case "success":
-					borderAttr = s.Of(s.BorderWidth(1), s.BorderColor(tok.Success))
-				}
-				if tok.Dark && t.Type != "" && t.Type != "info" {
+				// Unified sleek dark floating capsule (no bright red/green/orange borders).
+				bg := tok.Text
+				borderAttr := s.BorderWidth(0)
+				shadowAttr := s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: tok.ShadowColor})
+				if tok.Dark {
+					bg = tok.Elevated
+					borderAttr = s.Of(s.BorderWidth(1), s.BorderColor(tok.Line2))
 					shadowAttr = s.Shadow(
 						s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
-						s.BoxShadow{Y: 8, Blur: 24, Color: tok.ShadowColor},
+						s.BoxShadow{Y: 6, Blur: 20, Color: tok.ShadowColor},
 					)
 				}
 				return s.Of(
-					s.Gap(float32(tok.Spacing12)),
-					s.Padding(float32(tok.Spacing12), float32(tok.Spacing16)),
+					s.Gap(float32(tok.Spacing8)),
+					s.Padding(float32(tok.Spacing8), float32(tok.Spacing12)),
 					s.Radius(float32(tok.PanelRadius)),
-					s.Background(tok.Surface),
+					s.Background(bg),
 					borderAttr,
-					s.MinWidth(240),
-					s.MaxWidth(380),
+					s.MinWidth(180),
+					s.MaxWidth(360),
 					shadowAttr,
 				)
 			}),
@@ -251,7 +247,7 @@ func Toasts() {
 		case "warning":
 			icon = lucide.TriangleAlert()
 		case "success":
-			icon = lucide.CircleCheck()
+			icon = lucide.Check()
 		default:
 			icon = lucide.Info()
 		}
@@ -260,41 +256,44 @@ func Toasts() {
 			s.Justify(s.Center),
 			s.NoShrink(true),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
-				sz := float32(tok.IconBoxSize)
+				sz := float32(tok.IconSm) + 2
 				return s.Of(s.Width(sz), s.Height(sz))
 			}),
 		).Children(func() {
 			ui.Icon(icon).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
-				iconCol := tok.TextMuted
-				switch t.Type {
-				case "error":
-					iconCol = tok.Danger
-				case "warning":
-					iconCol = tok.Warning
-				case "success":
-					iconCol = tok.Success
+				iconCol := tok.Surface.Alpha(0.78)
+				if tok.Dark {
+					iconCol = tok.TextMuted
 				}
 				return s.Of(
-					s.Width(float32(tok.IconMd)),
-					s.Height(float32(tok.IconMd)),
+					s.Width(float32(tok.IconSm)),
+					s.Height(float32(tok.IconSm)),
 					s.TextColor(iconCol),
 				)
 			}))
 		})
 
-		ui.Column().Style(s.Gap(2), s.Grow(1)).Children(func() {
+		ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(t.Title).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+				fg := tok.Surface
+				if tok.Dark {
+					fg = tok.Text
+				}
 				return s.Of(
 					s.FontSize(float32(tok.TextData)),
 					s.FontWeight(s.Medium),
-					s.TextColor(tok.Text),
+					s.TextColor(fg),
 				)
 			}))
 			if t.Description != "" {
 				ui.Text(t.Description).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+					fgMuted := tok.Surface.Alpha(0.72)
+					if tok.Dark {
+						fgMuted = tok.TextMuted
+					}
 					return s.Of(
 						s.FontSize(float32(tok.TextMeta)),
-						s.TextColor(tok.TextMuted),
+						s.TextColor(fgMuted),
 					)
 				}))
 			}
@@ -304,15 +303,20 @@ func Toasts() {
 			t.ActionButton().Label(t.Action).Style(
 				motion.TactilePress(),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
+					fg := tok.Surface
+					hoverBg := tok.Surface.Alpha(0.14)
+					if tok.Dark {
+						fg = tok.Text
+						hoverBg = tok.GhostHover
+					}
 					return s.Of(
 						s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
 						s.Radius(float32(tok.ControlRadius)),
 						s.FontSize(float32(tok.TextMeta)),
 						s.FontWeight(s.Semibold),
-						s.TextColor(tok.Accent),
+						s.TextColor(fg),
 						s.Cursor(s.CursorPointer),
-						s.Hover(s.Background(tok.GhostHover)),
-						s.Pressed(s.Background(tok.GhostActive)),
+						s.Hover(s.Background(hoverBg)),
 					)
 				}),
 			).Children(func() {
@@ -323,12 +327,15 @@ func Toasts() {
 		t.CloseButton().Label("关闭").Style(
 			motion.TactilePress(),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
+				hoverBg := tok.Surface.Alpha(0.12)
+				if tok.Dark {
+					hoverBg = tok.GhostHover
+				}
 				return s.Of(
 					s.Padding(float32(tok.Spacing4)),
 					s.Radius(float32(tok.ControlRadius)),
 					s.Cursor(s.CursorPointer),
-					s.Hover(s.Background(tok.GhostHover)),
-					s.Pressed(s.Background(tok.GhostActive)),
+					s.Hover(s.Background(hoverBg)),
 				)
 			}),
 		).Children(func() {
@@ -337,15 +344,19 @@ func Toasts() {
 				s.Justify(s.Center),
 				s.NoShrink(true),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
-					sz := float32(tok.IconBoxSize)
+					sz := float32(tok.IconSm) + 2
 					return s.Of(s.Width(sz), s.Height(sz))
 				}),
 			).Children(func() {
 				ui.Icon(lucide.X()).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+					fgMuted := tok.Surface.Alpha(0.68)
+					if tok.Dark {
+						fgMuted = tok.TextMuted
+					}
 					return s.Of(
 						s.Width(float32(tok.IconSm)),
 						s.Height(float32(tok.IconSm)),
-						s.TextColor(tok.TextMuted),
+						s.TextColor(fgMuted),
 					)
 				}))
 			})
