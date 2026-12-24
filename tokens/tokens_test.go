@@ -37,7 +37,7 @@ func resetDefaults() {
 func TestRequiredTokensSet(t *testing.T) {
 	defer resetDefaults()
 
-	for _, preset := range []Preset{PresetPaper, PresetWarm, PresetAmber, PresetZinc} {
+	for _, preset := range []Preset{PresetPaper, PresetWarm, PresetAmber, PresetZinc, PresetDarkroom} {
 		for _, dark := range []bool{false, true} {
 			tok := TokensFor(preset, dark, true)
 			checks := []struct {
@@ -323,6 +323,65 @@ func TestFourMaterialPresetsLightAndDark(t *testing.T) {
 	}
 	if got := TokensForConfig("amber", DensityDefault, false, true, 1.0); got.Preset != PresetAmber {
 		t.Errorf("preset 'amber' mapped to %q, want %q", got.Preset, PresetAmber)
+	}
+}
+
+func TestDarkroomRedOLEDNightVision(t *testing.T) {
+	defer resetDefaults()
+
+	for _, reqDark := range []bool{false, true} {
+		tok := TokensForConfig(PresetDarkroom, DensityDefault, reqDark, true, 1.0)
+		if !tok.Dark {
+			t.Fatalf("reqDark=%t: PresetDarkroom must ALWAYS resolve to Dark=true", reqDark)
+		}
+		if tok.Preset != PresetDarkroom {
+			t.Fatalf("got preset=%q, want %q", tok.Preset, PresetDarkroom)
+		}
+		if tok.Canvas != s.Hex("#000000") || tok.Surface != s.Hex("#0B0303") || tok.Elevated != s.Hex("#150707") || tok.SelectedRow != s.Hex("#240C0C") {
+			t.Fatalf("darkroom surfaces unexpected: canvas=%+v surface=%+v elevated=%+v selected=%+v", tok.Canvas, tok.Surface, tok.Elevated, tok.SelectedRow)
+		}
+		// Zero bright-blue or white glare on primary surfaces, text, accent, semantic colors, and washes.
+		for name, col := range map[string]s.Color{
+			"Canvas":      tok.Canvas,
+			"Surface":     tok.Surface,
+			"Elevated":    tok.Elevated,
+			"SelectedRow": tok.SelectedRow,
+			"Text":        tok.Text,
+			"TextMuted":   tok.TextMuted,
+			"Accent":      tok.Accent,
+			"AccentHover": tok.AccentHover,
+			"AccentText":  tok.AccentText,
+			"Success":     tok.Success,
+			"Warning":     tok.Warning,
+			"Danger":      tok.Danger,
+			"InfoText":    tok.InfoText,
+			"Fill2":       tok.Fill2,
+			"Line2":       tok.Line2,
+			"GhostHover":  tok.GhostHover,
+		} {
+			if col.B > 0x60 {
+				t.Errorf("reqDark=%t %s blue channel 0x%02X exceeds darkroom limit 0x60 (%+v)", reqDark, name, col.B, col)
+			}
+		}
+		// Contrast: primary Text and AccentText must meet WCAG AA (>= 4.5:1).
+		if r := contrastRatio(tok.Text, tok.Canvas); r < 4.5 {
+			t.Errorf("reqDark=%t Text/Canvas contrast=%.2f, want >= 4.5", reqDark, r)
+		}
+		if r := contrastRatio(tok.Text, tok.Surface); r < 4.5 {
+			t.Errorf("reqDark=%t Text/Surface contrast=%.2f, want >= 4.5", reqDark, r)
+		}
+		if r := contrastRatio(tok.AccentText, tok.Accent); r < 4.5 {
+			t.Errorf("reqDark=%t AccentText/Accent contrast=%.2f, want >= 4.5", reqDark, r)
+		}
+		th := applyTokensToTheme(tok)
+		if !th.Dark || th.Background != s.Hex("#000000") || th.Text != s.Hex("#E05A54") {
+			t.Fatalf("reqDark=%t darkroom ui.Theme mismatch: dark=%t bg=%+v text=%+v", reqDark, th.Dark, th.Background, th.Text)
+		}
+	}
+
+	SetActiveLook(PresetDarkroom, true)
+	if lt := LightTokens(); !lt.Dark || lt.Canvas != s.Hex("#000000") {
+		t.Fatalf("LightTokens() with PresetDarkroom must stay dark OLED black, got dark=%t canvas=%+v", lt.Dark, lt.Canvas)
 	}
 }
 

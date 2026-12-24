@@ -17,10 +17,11 @@ import (
 type Preset = string
 
 const (
-	PresetPaper Preset = "paper" // 2A: Cold Porcelain Mercury / True OLED Obsidian × Machined Titanium (default, 0% AI blue)
-	PresetWarm  Preset = "warm"  // 2B: Warm Alabaster × Mineral Celadon / Pine-Jade × Song Celadon
-	PresetAmber Preset = "amber" // 2C: Mineral Stone × Burnished Amber / Smoked Walnut × Braun Atelier Amber
-	PresetZinc  Preset = "zinc"  // 2D: Nordic Paper × Prussian Ink / Architectural Slate × Frosted Steel
+	PresetPaper    Preset = "paper"    // 2A: Cold Porcelain Mercury / True OLED Obsidian × Machined Titanium (default, 0% AI blue)
+	PresetWarm     Preset = "warm"     // 2B: Warm Alabaster × Mineral Celadon / Pine-Jade × Song Celadon
+	PresetAmber    Preset = "amber"    // 2C: Mineral Stone × Burnished Amber / Smoked Walnut × Braun Atelier Amber
+	PresetZinc     Preset = "zinc"     // 2D: Nordic Paper × Prussian Ink / Architectural Slate × Frosted Steel
+	PresetDarkroom Preset = "darkroom" // 630nm Darkroom Red OLED Night-Vision (always dark, zero blue/white glare)
 )
 
 // Density identifies the spacing density tier.
@@ -42,7 +43,7 @@ var (
 	activeHighContrast bool
 )
 
-// SetActiveLook configures the active surface preset ("paper" | "warm" | "amber" | "zinc")
+// SetActiveLook configures the active surface preset ("paper" | "warm" | "amber" | "zinc" | "darkroom")
 // and whether Liquid Glass refractive surfaces are enabled.
 func SetActiveLook(preset Preset, liquidGlass bool) {
 	p := normalizePreset(preset)
@@ -152,6 +153,8 @@ func normalizePreset(preset string) Preset {
 		return PresetAmber
 	case PresetZinc:
 		return PresetZinc
+	case PresetDarkroom:
+		return PresetDarkroom
 	default:
 		return PresetPaper
 	}
@@ -452,6 +455,24 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 	}
 
 	switch p {
+	case PresetDarkroom: // 630nm Darkroom Red OLED Night-Vision — ALWAYS resolves to pure black × warm red
+		t.Dark = true
+		t.RailBackground, t.SidebarBackground = s.Hex("#000000"), s.Hex("#050101")
+		t.Canvas, t.Surface, t.Elevated = s.Hex("#000000"), s.Hex("#0B0303"), s.Hex("#150707")
+		t.RecessedWell = s.Hex("#1C0909")
+		t.SelectedRow = s.Hex("#240C0C")
+		t.Text, t.TextMuted = s.Hex("#E05A54"), s.Hex("#943B37")
+		t.Accent, t.AccentHover, t.AccentText = s.Hex("#D94841"), s.Hex("#EE5A52"), s.Hex("#000000")
+		t.InfoText, t.InfoBg = s.Hex("#E05A54"), s.RGBA(224, 90, 84, 0.12)
+		t.SpecularRimTop = s.RGBA(224, 90, 84, 0.18)
+		t.Border = s.RGBA(224, 90, 84, 0.14)
+		t.BorderSubtle = s.Hex("#260E0E")
+		t.BorderStrong = s.RGBA(224, 90, 84, 0.28)
+		t.HairlineDivider = s.RGBA(224, 90, 84, 0.14)
+		t.ShadowAmbient = s.RGBA(0, 0, 0, 0.72)
+		t.ShadowColor = s.RGBA(0, 0, 0, 0.88)
+		t.AmbientGlow = s.RGBA(217, 72, 65, 0.04)
+		t.Warning, t.Danger, t.Success = s.Hex("#D47A38"), s.Hex("#EE5A52"), s.Hex("#B86B35")
 	case PresetWarm: // 2B: Warm Alabaster × Mineral Celadon / Deep Botanical Pine-Jade × Song Celadon
 		if dark {
 			t.RailBackground, t.SidebarBackground = s.Hex("#0B1210"), s.Hex("#0F1815")
@@ -610,23 +631,44 @@ func populateAliases(t Tokens) Tokens {
 		}
 	}
 	if t.Dark {
-		t.Fill1 = s.RGBA(255, 255, 255, 0.03)
-		t.Fill2 = s.RGBA(255, 255, 255, 0.06)
-		t.Fill3 = s.RGBA(255, 255, 255, 0.10)
-		t.Fill4 = s.RGBA(255, 255, 255, 0.15)
-		t.Line1 = s.RGBA(255, 255, 255, 0.07)
-		t.Line2 = s.RGBA(255, 255, 255, 0.10)
-		t.Line3 = s.RGBA(255, 255, 255, 0.15)
-		t.Line4 = s.RGBA(255, 255, 255, 0.24)
+		if t.Preset == PresetDarkroom {
+			// Keep all translucent washes, hairlines, and rims strictly inside 630nm warm red.
+			t.Fill1 = s.RGBA(224, 90, 84, 0.03)
+			t.Fill2 = s.RGBA(224, 90, 84, 0.06)
+			t.Fill3 = s.RGBA(224, 90, 84, 0.10)
+			t.Fill4 = s.RGBA(224, 90, 84, 0.15)
+			t.Line1 = s.RGBA(224, 90, 84, 0.08)
+			t.Line2 = s.RGBA(224, 90, 84, 0.14)
+			t.Line3 = s.RGBA(224, 90, 84, 0.22)
+			t.Line4 = s.RGBA(224, 90, 84, 0.30)
+			t.TopHighlight = s.RGBA(224, 90, 84, 0.08)
+			t.SpecularRim = s.RGBA(224, 90, 84, 0.10)
+			t.SpecularRimBottom = s.RGBA(224, 90, 84, 0.04)
+			t.GhostHover = s.RGBA(224, 90, 84, 0.08)
+			t.GhostActive = s.RGBA(224, 90, 84, 0.14)
+			t.TableStripe = s.RGBA(224, 90, 84, 0.03)
+		} else {
+			t.Fill1 = s.RGBA(255, 255, 255, 0.03)
+			t.Fill2 = s.RGBA(255, 255, 255, 0.06)
+			t.Fill3 = s.RGBA(255, 255, 255, 0.10)
+			t.Fill4 = s.RGBA(255, 255, 255, 0.15)
+			t.Line1 = s.RGBA(255, 255, 255, 0.07)
+			t.Line2 = s.RGBA(255, 255, 255, 0.10)
+			t.Line3 = s.RGBA(255, 255, 255, 0.15)
+			t.Line4 = s.RGBA(255, 255, 255, 0.24)
+			t.TopHighlight = s.RGBA(255, 255, 255, 0.07)
+			t.SpecularRim = s.RGBA(255, 255, 255, 0.08)
+			t.SpecularRimBottom = s.RGBA(255, 255, 255, 0.03)
+			t.GhostHover = s.RGBA(255, 255, 255, 0.06)
+			t.GhostActive = s.RGBA(255, 255, 255, 0.11)
+			t.TableStripe = s.RGBA(255, 255, 255, 0.025)
+		}
 		if !t.BorderSubtle.IsSet() {
 			t.BorderSubtle = s.RGBA(255, 255, 255, 0.08)
 		}
-		t.TopHighlight = s.RGBA(255, 255, 255, 0.07)
-		t.SpecularRim = s.RGBA(255, 255, 255, 0.08)
 		if !t.SpecularRimTop.IsSet() {
 			t.SpecularRimTop = s.RGBA(255, 253, 248, 0.15)
 		}
-		t.SpecularRimBottom = s.RGBA(255, 255, 255, 0.03)
 		t.InsetShadow = s.RGBA(0, 0, 0, 0.48)
 		if !t.HairlineDivider.IsSet() {
 			t.HairlineDivider = s.RGBA(255, 255, 255, 0.08)
@@ -643,14 +685,11 @@ func populateAliases(t Tokens) Tokens {
 		t.ElementActive = t.BorderStrong.Alpha(0.55)
 		t.ElementSelected = t.SelectedRow
 		t.ElementDisabled = t.Elevated.Alpha(0.45)
-		t.GhostHover = s.RGBA(255, 255, 255, 0.06)
-		t.GhostActive = s.RGBA(255, 255, 255, 0.11)
 		t.GhostSelected = t.Accent.Alpha(0.18)
 		t.TextPlaceholder = t.TextMuted.Alpha(0.72)
 		t.TextDisabled = t.TextMuted.Alpha(0.48)
 		t.DropTargetBg = t.Accent.Alpha(0.16)
 		t.DropTargetBorder = t.Accent.Alpha(0.75)
-		t.TableStripe = s.RGBA(255, 255, 255, 0.025)
 	} else {
 		t.Fill1 = s.RGBA(24, 26, 44, 0.03)
 		t.Fill2 = s.RGBA(24, 26, 44, 0.06)
