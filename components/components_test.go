@@ -340,7 +340,7 @@ func TestOverlaysAndToasts(t *testing.T) {
 		t.Fatal("tooltip text not shown after hover delay")
 	}
 
-	// Toast push & dismiss
+	// Toast push & click-anywhere-to-dismiss (Obsidian Notice style, no × button)
 	if err := tt.Click("Notify"); err != nil {
 		t.Fatalf("click Notify: %v", err)
 	}
@@ -348,12 +348,97 @@ func TestOverlaysAndToasts(t *testing.T) {
 	if !tt.HasText("Saved") || !tt.HasText("Changes written") {
 		t.Fatal("toast text not visible")
 	}
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatalf("dismiss toast: %v", err)
+	if err := tt.Click("Saved"); err != nil {
+		t.Fatalf("dismiss toast by clicking notice: %v", err)
 	}
 	tt.Advance(200 * time.Millisecond)
 	if tt.HasText("Changes written") {
 		t.Fatal("toast should be dismissed")
+	}
+}
+
+func TestToastsObsidianNoticeThemesAndAction(t *testing.T) {
+	prevPreset, prevGlass := tokens.ActiveLook()
+	t.Cleanup(func() {
+		tokens.SetActiveLook(prevPreset, prevGlass)
+	})
+
+	cases := []struct {
+		name   string
+		preset tokens.Preset
+		dark   bool
+	}{
+		{name: "paper-light", preset: tokens.PresetPaper, dark: false},
+		{name: "paper-dark", preset: tokens.PresetPaper, dark: true},
+		{name: "warm-light", preset: tokens.PresetWarm, dark: false},
+		{name: "darkroom", preset: tokens.PresetDarkroom, dark: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tokens.SetActiveLook(tc.preset, true)
+			actionCalls := 0
+			tt := ui.NewTesterWith(func() {
+				tokens.Apply(ui.Current())
+				Toasts()
+				ui.Column().Style(s.Padding(16), s.Gap(8), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+					Button("ShowAll", ButtonSecondary).OnClick(func() {
+						PushToast(ui.Toast{Title: "Info note", Type: "info"})
+						PushToast(ui.Toast{Title: "Warning note", Description: "Check value", Type: "warning"})
+						PushToast(ui.Toast{
+							Title:       "Error note",
+							Description: "Write failed",
+							Type:        "error",
+							Action:      "Retry",
+							OnAction:    func() { actionCalls++ },
+						})
+					})
+				})
+			}, 640, 480, ui.TesterOptions{Dark: tc.dark})
+
+			assertNoUntracked(t, tt)
+
+			if err := tt.Click("ShowAll"); err != nil {
+				t.Fatalf("click ShowAll: %v", err)
+			}
+			tt.Advance(200 * time.Millisecond)
+			for _, want := range []string{"Info note", "Warning note", "Error note", "Retry"} {
+				if !tt.HasText(want) {
+					t.Fatalf("missing toast text %q", want)
+				}
+			}
+			if tt.HasText("关闭") {
+				t.Fatal("Obsidian-style toast should not render a close button")
+			}
+			if err := tt.Hover("Info note"); err != nil {
+				t.Fatalf("hover Info note: %v", err)
+			}
+			tt.Frame()
+			if tt.Image() == nil {
+				t.Fatal("nil image after rendering toasts")
+			}
+
+			// Action button invokes OnAction and dismisses its toast.
+			if err := tt.Click("Retry"); err != nil {
+				t.Fatalf("click Retry: %v", err)
+			}
+			tt.Advance(200 * time.Millisecond)
+			if actionCalls != 1 {
+				t.Fatalf("actionCalls = %d, want 1", actionCalls)
+			}
+			if tt.HasText("Error note") {
+				t.Fatal("error toast should be dismissed after clicking action")
+			}
+
+			// Clicking anywhere on a remaining notice dismisses it.
+			if err := tt.Click("Check value"); err != nil {
+				t.Fatalf("click warning toast body: %v", err)
+			}
+			tt.Advance(200 * time.Millisecond)
+			if tt.HasText("Warning note") {
+				t.Fatal("warning toast should be dismissed on card click")
+			}
+		})
 	}
 }
 

@@ -189,16 +189,23 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V, shortcut ...string) ui
 	return anchor
 }
 
-// Toasts installs AsterUI's unified top-right floating dark pill toast viewport.
+// Toasts installs AsterUI's unified top-right Obsidian-style floating notice viewport.
+// Notices adapt across light, dark, and 630nm darkroom themes using tokens only;
+// clicking anywhere on a notice dismisses it.
 // Trigger non-blocking toasts via PushToast, ToastMessage, or ui.Current().AddToast.
 func Toasts() {
+	c := ui.Current()
 	ui.ToastViewportBase(func(v ui.Element) {
 		v.Style(
 			s.Position(s.Absolute),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
+				right := float32(tok.Spacing16)
+				if c != nil && c.Size().Get().Width >= 680 {
+					right = float32(tok.Spacing48) + float32(tok.Spacing8)
+				}
 				return s.Of(
 					s.Top(float32(tok.Spacing48)+float32(tok.Spacing8)),
-					s.Right(float32(tok.Spacing16)),
+					s.Right(right),
 					s.Gap(float32(tok.Spacing8)),
 					s.Align(s.End),
 					ui.Animate(&ui.Transition{
@@ -210,90 +217,77 @@ func Toasts() {
 			}),
 		)
 	}, func(t ui.ToastParts) {
-		t.Root.Style(
+		t.Root.OnClick(t.Dismiss).Style(
 			motion.FloatingBarTransition(),
 			s.Direction(s.Horizontal),
 			s.Align(s.Center),
+			s.Cursor(s.CursorPointer),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
-				// Unified sleek dark floating capsule (no bright red/green/orange borders).
-				bg := tok.Text
-				borderAttr := s.BorderWidth(0)
-				shadowAttr := s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: tok.ShadowColor})
+				bg := tok.Surface.Alpha(0.96)
+				borderCol := tok.Line1
+				hoverBorder := tok.Line2
+				shadowAttr := s.Shadow(s.BoxShadow{Y: 4, Blur: 16, Color: tok.ShadowColor})
 				if tok.Dark {
 					bg = tok.Elevated
-					borderAttr = s.Of(s.BorderWidth(1), s.BorderColor(tok.Line2))
+					borderCol = tok.Line2
+					hoverBorder = tok.Line3
 					shadowAttr = s.Shadow(
 						s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
-						s.BoxShadow{Y: 6, Blur: 20, Color: tok.ShadowColor},
+						s.BoxShadow{Y: 4, Blur: 16, Color: tok.ShadowColor},
 					)
 				}
 				return s.Of(
 					s.Gap(float32(tok.Spacing8)),
 					s.Padding(float32(tok.Spacing8), float32(tok.Spacing12)),
-					s.Radius(float32(tok.PanelRadius)),
+					s.Radius(float32(tok.ControlRadius)),
 					s.Background(bg),
-					borderAttr,
-					s.MinWidth(180),
-					s.MaxWidth(360),
+					s.BorderWidth(1),
+					s.BorderColor(borderCol),
+					s.Hover(s.BorderColor(hoverBorder)),
+					s.MinWidth(160),
+					s.MaxWidth(340),
 					shadowAttr,
 				)
 			}),
 		)
 
-		var icon *ui.SVG
-		switch t.Type {
-		case "error":
-			icon = lucide.CircleAlert()
-		case "warning":
-			icon = lucide.TriangleAlert()
-		case "success":
-			icon = lucide.Check()
-		default:
-			icon = lucide.Info()
-		}
+		// Minimal 5px semantic status dot (Obsidian Notice style — no heavy SVG icons).
 		ui.Box().Style(
-			s.Align(s.Center),
-			s.Justify(s.Center),
+			s.Width(5),
+			s.Height(5),
 			s.NoShrink(true),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
-				sz := float32(tok.IconSm) + 2
-				return s.Of(s.Width(sz), s.Height(sz))
-			}),
-		).Children(func() {
-			ui.Icon(icon).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
-				iconCol := tok.Surface.Alpha(0.78)
-				if tok.Dark {
-					iconCol = tok.TextMuted
+				var dotCol s.Color
+				switch t.Type {
+				case "error":
+					dotCol = tok.Danger.Alpha(0.85)
+				case "warning":
+					dotCol = tok.Warning.Alpha(0.85)
+				case "success":
+					dotCol = tok.Success.Alpha(0.85)
+				default:
+					dotCol = tok.TextPlaceholder
 				}
 				return s.Of(
-					s.Width(float32(tok.IconSm)),
-					s.Height(float32(tok.IconSm)),
-					s.TextColor(iconCol),
+					s.Radius(float32(tok.PillRadius)),
+					s.Background(dotCol),
 				)
-			}))
-		})
+			}),
+		)
 
 		ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(t.Title).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
-				fg := tok.Surface
-				if tok.Dark {
-					fg = tok.Text
-				}
 				return s.Of(
 					s.FontSize(float32(tok.TextData)),
 					s.FontWeight(s.Medium),
-					s.TextColor(fg),
+					s.TextColor(tok.Text),
 				)
 			}))
 			if t.Description != "" {
 				ui.Text(t.Description).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
-					fgMuted := tok.Surface.Alpha(0.72)
-					if tok.Dark {
-						fgMuted = tok.TextMuted
-					}
 					return s.Of(
 						s.FontSize(float32(tok.TextMeta)),
-						s.TextColor(fgMuted),
+						s.TextColor(tok.TextMuted),
 					)
 				}))
 			}
@@ -303,64 +297,20 @@ func Toasts() {
 			t.ActionButton().Label(t.Action).Style(
 				motion.TactilePress(),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
-					fg := tok.Surface
-					hoverBg := tok.Surface.Alpha(0.14)
-					if tok.Dark {
-						fg = tok.Text
-						hoverBg = tok.GhostHover
-					}
 					return s.Of(
 						s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
 						s.Radius(float32(tok.ControlRadius)),
 						s.FontSize(float32(tok.TextMeta)),
 						s.FontWeight(s.Semibold),
-						s.TextColor(fg),
+						s.TextColor(tok.Text),
 						s.Cursor(s.CursorPointer),
-						s.Hover(s.Background(hoverBg)),
+						s.Hover(s.Background(tok.GhostHover)),
 					)
 				}),
 			).Children(func() {
 				ui.Text(t.Action)
 			})
 		}
-
-		t.CloseButton().Label("关闭").Style(
-			motion.TactilePress(),
-			themeStyle(func(tok tokens.Tokens) s.Attr {
-				hoverBg := tok.Surface.Alpha(0.12)
-				if tok.Dark {
-					hoverBg = tok.GhostHover
-				}
-				return s.Of(
-					s.Padding(float32(tok.Spacing4)),
-					s.Radius(float32(tok.ControlRadius)),
-					s.Cursor(s.CursorPointer),
-					s.Hover(s.Background(hoverBg)),
-				)
-			}),
-		).Children(func() {
-			ui.Box().Style(
-				s.Align(s.Center),
-				s.Justify(s.Center),
-				s.NoShrink(true),
-				themeStyle(func(tok tokens.Tokens) s.Attr {
-					sz := float32(tok.IconSm) + 2
-					return s.Of(s.Width(sz), s.Height(sz))
-				}),
-			).Children(func() {
-				ui.Icon(lucide.X()).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
-					fgMuted := tok.Surface.Alpha(0.68)
-					if tok.Dark {
-						fgMuted = tok.TextMuted
-					}
-					return s.Of(
-						s.Width(float32(tok.IconSm)),
-						s.Height(float32(tok.IconSm)),
-						s.TextColor(fgMuted),
-					)
-				}))
-			})
-		})
 	})
 }
 
