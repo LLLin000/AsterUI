@@ -222,3 +222,61 @@ func TestAsterOrbIdleThrottledLiveFrame(t *testing.T) {
 		t.Fatal("expected non-nil rendered image for live idle AsterOrb")
 	}
 }
+
+func TestAsterOrbUnreadStateAndBackwardCompat(t *testing.T) {
+	// Verify backward-compatible enum order and distinct OrbUnread value.
+	if OrbIdle != 0 || OrbThinking != 1 || OrbApproval != 2 || OrbOpen != 3 {
+		t.Fatalf("existing OrbState constants changed: idle=%d thinking=%d approval=%d open=%d",
+			OrbIdle, OrbThinking, OrbApproval, OrbOpen)
+	}
+	if OrbUnread == OrbIdle || OrbUnread == OrbThinking || OrbUnread == OrbApproval || OrbUnread == OrbOpen {
+		t.Fatalf("OrbUnread (%d) must be distinct from existing OrbState values", OrbUnread)
+	}
+
+	for _, tc := range []struct {
+		name string
+		tok  tokens.Tokens
+		dark bool
+	}{
+		{"light", tokens.LightTokens(), false},
+		{"dark", tokens.DarkTokens(), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			renderOrb := func(st OrbState, size float32, static bool) []byte {
+				tt := ui.NewTesterWith(func() {
+					AsterOrb(tc.tok, OrbOptions{Size: size, State: st, Static: static})
+				}, size+16, size+16, ui.TesterOptions{Dark: tc.dark})
+				defer tt.Close()
+				tt.Advance(100 * time.Millisecond)
+				img := tt.Image()
+				if img == nil {
+					t.Fatalf("expected non-nil rendered image for state=%d size=%v", st, size)
+				}
+				cp := make([]byte, len(img.Pix))
+				copy(cp, img.Pix)
+				return cp
+			}
+
+			// Both large floating orb (60px) and compact rail/mobile orb (22px) must visibly
+			// distinguish OrbUnread from OrbIdle.
+			for _, sz := range []float32{60, 22} {
+				idlePix := renderOrb(OrbIdle, sz, true)
+				unreadPix := renderOrb(OrbUnread, sz, true)
+				diffPixels := 0
+				for i := 0; i+3 < len(idlePix) && i+3 < len(unreadPix); i += 4 {
+					if idlePix[i] != unreadPix[i] || idlePix[i+1] != unreadPix[i+1] ||
+						idlePix[i+2] != unreadPix[i+2] || idlePix[i+3] != unreadPix[i+3] {
+						diffPixels++
+					}
+				}
+				if diffPixels == 0 {
+					t.Errorf("%s size=%v: OrbUnread rendered identically to OrbIdle (expected visible attention indicator)", tc.name, sz)
+				}
+			}
+
+			// Live animated OrbUnread frame renders cleanly without panics or races.
+			_ = renderOrb(OrbUnread, 48, false)
+		})
+	}
+}
+

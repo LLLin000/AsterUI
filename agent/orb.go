@@ -18,6 +18,7 @@ const (
 	OrbThinking                 // Full 3D monochrome hollow ribbon sphere in motion
 	OrbApproval                 // Monochrome high-contrast approval indicator
 	OrbOpen                     // Spherical bloom active pose
+	OrbUnread                   // Calm finished/unread attention indicator on idle orb
 )
 
 // OrbOptions configures AsterOrb rendering.
@@ -187,7 +188,7 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 	staticMode := opts.Static || p.ReduceMotion()
 	phase := 0.42
 	if !staticMode {
-		if opts.State == OrbIdle {
+		if opts.State == OrbIdle || opts.State == OrbUnread {
 			p.AnimationFrameRate(30)
 		} else {
 			p.AnimationFrame()
@@ -389,14 +390,29 @@ func paintAsterOrb(p *ui.Painter, r ui.Rect, tok tokens.Tokens, opts OrbOptions)
 		drawSeg(seg)
 	}
 
-	// 7. Monochrome architectural approval indicator dot at upper-right.
-	if opts.State == OrbApproval {
+	// 7. Monochrome architectural approval indicator dot at upper-right, or
+	// calm warm attention indicator + subtle ring for finished/unread state.
+	switch opts.State {
+	case OrbApproval:
 		dotR := max(float32(3.2), dim*0.09)
 		dx := cx + rad*0.72 - dotR
 		dy := cy + bobY - rad*0.72 - dotR
 		dotRect := ui.Rect{X: dx, Y: dy, W: dotR * 2, H: dotR * 2}
 		p.Fill(dotRect, tok.Accent, dotR)
 		p.Border(dotRect, tok.Canvas, 1.5, dotR)
+	case OrbUnread:
+		dotR := max(float32(2.8), dim*0.085)
+		dotCX := cx + rad*0.72
+		dotCY := cy + bobY - rad*0.72
+		haloAlpha := float32(0.28)
+		if !staticMode {
+			haloAlpha = float32(0.22 + 0.14*(0.5+0.5*math.Sin(phase*1.1)))
+		}
+		haloPath := (&ui.Path{}).Circle(dotCX, dotCY, dotR*1.65)
+		p.StrokePath(haloPath, max(float32(1.0), dim*0.022), tok.Warning.Alpha(haloAlpha))
+		dotRect := ui.Rect{X: dotCX - dotR, Y: dotCY - dotR, W: dotR * 2, H: dotR * 2}
+		p.Fill(dotRect, tok.Warning, dotR)
+		p.Border(dotRect, tok.Canvas, 1.25, dotR)
 	}
 }
 
