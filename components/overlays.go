@@ -1,12 +1,175 @@
 package components
 
 import (
+	"strings"
+	"sync"
+
 	"github.com/LLLin000/AsterUI/icons/lucide"
 	"github.com/LLLin000/AsterUI/motion"
 	"github.com/LLLin000/AsterUI/tokens"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+const maxVisibleToasts = 2
+
+type activeToastEntry struct {
+	id      string
+	normKey string
+	dismiss func()
+	hidden  *ui.Signal[bool]
+}
+
+type contextOverlayState struct {
+	mu                sync.Mutex
+	openSignals       map[*ui.Signal[bool]]int
+	extSuppressedVal  bool
+	extSuppressed     *ui.Signal[bool]
+	tooltipStyleArmed bool
+	toasts            []activeToastEntry
+	pushedOrder       []string
+	pushedNormByID    map[string]string
+}
+
+var (
+	overlayStatesMu sync.Mutex
+	overlayStates   = map[*ui.Context]*contextOverlayState{}
+)
+
+func getContextOverlayState(c *ui.Context) *contextOverlayState {
+	if c == nil {
+		return nil
+	}
+	overlayStatesMu.Lock()
+	defer overlayStatesMu.Unlock()
+	st, ok := overlayStates[c]
+	if !ok {
+		st = &contextOverlayState{
+			openSignals:    map[*ui.Signal[bool]]int{},
+			extSuppressed:  ui.NewSignal(false),
+			pushedNormByID: map[string]string{},
+		}
+		overlayStates[c] = st
+	}
+	return st
+}
+
+func trackOverlayOpenSignal(c *ui.Context, open *ui.Signal[bool]) {
+	if c == nil || open == nil {
+		return
+	}
+	st := getContextOverlayState(c)
+	st.mu.Lock()
+	st.openSignals[open]++
+	st.mu.Unlock()
+	ui.OnCleanup(func() {
+		st.mu.Lock()
+		if cnt := st.openSignals[open]; cnt <= 1 {
+			delete(st.openSignals, open)
+		} else {
+			st.openSignals[open] = cnt - 1
+		}
+		st.mu.Unlock()
+	})
+}
+
+// SyncTooltipSuppression lets host shells inform AsterUI when a custom modal or
+// overlay is open so all hover tooltips suppress immediately and stay below overlays.
+func SyncTooltipSuppression(suppressed bool) {
+	c := ui.Current()
+	if c == nil {
+		return
+	}
+	st := getContextOverlayState(c)
+	st.mu.Lock()
+	changed := st.extSuppressedVal != suppressed
+	st.extSuppressedVal = suppressed
+	st.mu.Unlock()
+	if changed {
+		c.Post(func() {
+			st.mu.Lock()
+			want := st.extSuppressedVal
+			st.mu.Unlock()
+			if st.extSuppressed.Peek() != want {
+				st.extSuppressed.Set(want)
+			}
+		})
+	}
+	installTooltipSuppressionStyle(c)
+}
+
+func isTooltipSuppressed(c *ui.Context) bool {
+	if c == nil {
+		return false
+	}
+	if c.PopoverMenuOpen() {
+		return true
+	}
+	st := getContextOverlayState(c)
+	if st != nil {
+		extSig := st.extSuppressed.Get()
+		st.mu.Lock()
+		extNow := st.extSuppressedVal
+		var sigs []*ui.Signal[bool]
+		if len(st.openSignals) > 0 {
+			sigs = make([]*ui.Signal[bool], 0, len(st.openSignals))
+			for sig := range st.openSignals {
+				sigs = append(sigs, sig)
+			}
+		}
+		st.mu.Unlock()
+		anyOpen := false
+		for _, sig := range sigs {
+			if sig.Get() {
+				anyOpen = true
+			}
+		}
+		if extSig || extNow || anyOpen {
+			return true
+		}
+	}
+	return c.FocusInOverlay()
+}
+
+func installTooltipSuppressionStyle(c *ui.Context) {
+	if c == nil {
+		return
+	}
+	st := getContextOverlayState(c)
+	st.mu.Lock()
+	already := st.tooltipStyleArmed
+	st.tooltipStyleArmed = true
+	st.mu.Unlock()
+	if already {
+		return
+	}
+	c.SetTooltipStyle(s.Dynamic(func() s.Attr {
+		if isTooltipSuppressed(c) {
+			return s.Of(
+				s.Opacity(0),
+				s.Width(0),
+				s.Height(0),
+				s.Padding(0),
+				s.BorderWidth(0),
+				s.Overflow(s.Clip),
+			)
+		}
+		return s.Of()
+	}))
+}
+
+func singleLineToastText(raw string) string {
+	return strings.Join(strings.Fields(strings.TrimSpace(raw)), " ")
+}
+
+func normalizeToastKey(title, desc string) string {
+	t := strings.ToLower(singleLineToastText(title))
+	d := strings.ToLower(singleLineToastText(desc))
+	if d == "" {
+		return t
+	}
+	return t + "\x00" + d
+}
 
 // DialogOptions configures DialogWith.
 type DialogOptions struct {
@@ -19,6 +182,9 @@ type DialogOptions struct {
 
 // Dialog displays a modal dialog backed by ui.DialogBase while open is true.
 func Dialog(open *ui.Signal[bool], fn func(panel ui.Element)) {
+	c := ui.Current()
+	trackOverlayOpenSignal(c, open)
+	installTooltipSuppressionStyle(c)
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		backdrop.Style(
 			motion.MobileOverlayFadeTransition(),
@@ -115,11 +281,17 @@ type AlertButton = ui.AlertButton
 
 // AlertDialog displays a modal confirmation alert using MyGo's native AlertDialog.
 func AlertDialog[T, M ui.StringValue](open *ui.Signal[bool], title T, message M, buttons ...AlertButton) {
+	c := ui.Current()
+	trackOverlayOpenSignal(c, open)
+	installTooltipSuppressionStyle(c)
 	ui.AlertDialog(open, title, message, buttons...)
 }
 
 // Popover shows an anchored popover panel while open is true, backed by ui.PopoverBase.
 func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(panel ui.Element), place ...ui.Placement) {
+	c := ui.Current()
+	trackOverlayOpenSignal(c, open)
+	installTooltipSuppressionStyle(c)
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
 		panel.Style(
 			motion.AnchoredPopoverTransition(),
@@ -150,12 +322,18 @@ func Popover(anchor ui.Element, open *ui.Signal[bool], fn func(panel ui.Element)
 }
 
 // Tooltip attaches an AsterUI-styled tooltip to anchor and returns anchor for chaining.
+// Tooltips automatically suppress whenever a context menu, popover, or modal dialog is open.
 func Tooltip[V ui.StringValue](anchor ui.Element, text V, shortcut ...string) ui.Element {
 	sc := ""
 	if len(shortcut) > 0 {
 		sc = shortcut[0]
 	}
+	installTooltipSuppressionStyle(ui.Current())
 	ui.TooltipBase(anchor, text, func(tip ui.Element) {
+		c := ui.Current()
+		tip.Hidden(func() bool {
+			return isTooltipSuppressed(c)
+		})
 		tip.Style(
 			motion.TooltipTransition(),
 			s.Direction(s.Horizontal),
@@ -199,21 +377,33 @@ func Toasts() {
 
 // ToastsWithRightInset installs AsterUI's floating notice viewport shifted left
 // by extraRight pixels on desktop (e.g. when a right-side inspector or chat drawer is open).
+// The viewport is anchored safely below desktop page header/CTA toolbars, shrink-wraps
+// strictly to active toast pills, enforces deduplication, caps visible stack to 2 notices,
+// and truncates each notice cleanly to a single line.
 func ToastsWithRightInset(extraRight float32) {
 	c := ui.Current()
+	installTooltipSuppressionStyle(c)
+	st := getContextOverlayState(c)
 	ui.ToastViewportBase(func(v ui.Element) {
 		v.Style(
 			s.Position(s.Absolute),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				right := float32(tok.Spacing16)
-				if c != nil && c.Size().Get().Width >= 680 {
-					right = float32(tok.Spacing48) + float32(tok.Spacing8)
-					if extraRight > 0 {
-						right += extraRight
+				top := float32(tok.Spacing48) + float32(tok.Spacing12)
+				if c != nil {
+					if c.Size().Get().Width >= 680 {
+						right = float32(tok.Spacing48) + float32(tok.Spacing8)
+						if extraRight > 0 {
+							right += extraRight
+						}
+						// Clear top title/tab bar (~38px) + page header CTA toolbar (~48px).
+						top = float32(tok.Spacing48) + float32(tok.Spacing48)
+					} else {
+						top = c.SafeArea().Peek().Top + float32(tok.Spacing48) + float32(tok.Spacing12)
 					}
 				}
 				return s.Of(
-					s.Top(float32(tok.Spacing48)+float32(tok.Spacing8)),
+					s.Top(top),
 					s.Right(right),
 					s.Gap(float32(tok.Spacing8)),
 					s.Align(s.End),
@@ -226,7 +416,77 @@ func ToastsWithRightInset(extraRight float32) {
 			}),
 		)
 	}, func(t ui.ToastParts) {
-		t.Root.OnClick(t.Dismiss).Style(
+		title := singleLineToastText(t.Title)
+		desc := singleLineToastText(t.Description)
+		normKey := normalizeToastKey(title, desc)
+		hiddenSig := ui.NewSignal(false)
+
+		if st != nil && c != nil {
+			var toDismiss []func()
+			st.mu.Lock()
+			// Deduplicate any earlier mounted toast with identical normalized message text.
+			kept := st.toasts[:0]
+			for _, ex := range st.toasts {
+				if ex.id == t.ID {
+					continue
+				}
+				if normKey != "" && ex.normKey == normKey {
+					if ex.hidden != nil {
+						ex.hidden.Set(true)
+					}
+					if ex.dismiss != nil {
+						toDismiss = append(toDismiss, ex.dismiss)
+					}
+					continue
+				}
+				kept = append(kept, ex)
+			}
+			kept = append(kept, activeToastEntry{
+				id:      t.ID,
+				normKey: normKey,
+				dismiss: t.Dismiss,
+				hidden:  hiddenSig,
+			})
+			// Cap visible toast stack strictly to 2 notices.
+			for len(kept) > maxVisibleToasts {
+				oldest := kept[0]
+				kept = kept[1:]
+				if oldest.hidden != nil {
+					oldest.hidden.Set(true)
+				}
+				if oldest.dismiss != nil {
+					toDismiss = append(toDismiss, oldest.dismiss)
+				}
+			}
+			st.toasts = kept
+			st.mu.Unlock()
+			for _, fn := range toDismiss {
+				dismissFn := fn
+				c.Post(dismissFn)
+			}
+			toastID := t.ID
+			ui.OnCleanup(func() {
+				st.mu.Lock()
+				next := st.toasts[:0]
+				for _, ex := range st.toasts {
+					if ex.id != toastID {
+						next = append(next, ex)
+					}
+				}
+				st.toasts = next
+				delete(st.pushedNormByID, toastID)
+				nextOrder := st.pushedOrder[:0]
+				for _, pid := range st.pushedOrder {
+					if pid != toastID {
+						nextOrder = append(nextOrder, pid)
+					}
+				}
+				st.pushedOrder = nextOrder
+				st.mu.Unlock()
+			})
+		}
+
+		t.Root.Hidden(hiddenSig).OnClick(t.Dismiss).Style(
 			motion.FloatingBarTransition(),
 			s.Direction(s.Horizontal),
 			s.Align(s.Center),
@@ -253,8 +513,8 @@ func ToastsWithRightInset(extraRight float32) {
 					s.BorderWidth(1),
 					s.BorderColor(borderCol),
 					s.Hover(s.BorderColor(hoverBorder)),
-					s.MinWidth(160),
 					s.MaxWidth(340),
+					s.Overflow(s.Clip),
 					shadowAttr,
 				)
 			}),
@@ -284,19 +544,37 @@ func ToastsWithRightInset(extraRight float32) {
 			}),
 		)
 
-		ui.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(t.Title).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+		ui.Row().Style(
+			s.Align(s.Center),
+			s.Grow(1),
+			s.MinWidth(0),
+			themeStyle(func(tok tokens.Tokens) s.Attr {
+				return s.Gap(float32(tok.Spacing8))
+			}),
+		).Children(func() {
+			titleStyle := themeStyle(func(tok tokens.Tokens) s.Attr {
 				return s.Of(
 					s.FontSize(float32(tok.TextData)),
 					s.FontWeight(s.Medium),
 					s.TextColor(tok.Text),
+					s.SingleLine(true),
+					s.MaxLines(1),
+					s.Ellipsis("…"),
+					s.MinWidth(0),
+					s.Shrink(1),
 				)
-			}))
-			if t.Description != "" {
-				ui.Text(t.Description).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
+			})
+			ui.Text(title).Style(titleStyle)
+			if desc != "" {
+				ui.Text(desc).Style(themeStyle(func(tok tokens.Tokens) s.Attr {
 					return s.Of(
 						s.FontSize(float32(tok.TextMeta)),
 						s.TextColor(tok.TextMuted),
+						s.SingleLine(true),
+						s.MaxLines(1),
+						s.Ellipsis("…"),
+						s.MinWidth(0),
+						s.Shrink(1),
 					)
 				}))
 			}
@@ -305,6 +583,7 @@ func ToastsWithRightInset(extraRight float32) {
 		if t.Action != "" {
 			t.ActionButton().Label(t.Action).Style(
 				motion.TactilePress(),
+				s.NoShrink(true),
 				themeStyle(func(tok tokens.Tokens) s.Attr {
 					return s.Of(
 						s.Padding(float32(tok.Spacing4), float32(tok.Spacing8)),
@@ -317,23 +596,75 @@ func ToastsWithRightInset(extraRight float32) {
 					)
 				}),
 			).Children(func() {
-				ui.Text(t.Action)
+				ui.Text(t.Action).Style(s.SingleLine(true), s.MaxLines(1))
 			})
 		}
 	})
 }
 
-// PushToast posts a structured Toast to the current window context.
+// PushToast posts a deduplicated single-line Toast to the current window context,
+// replacing identical normalized messages in-place and capping visible notices to 2.
 func PushToast(t ui.Toast) string {
-	if c := ui.Current(); c != nil {
-		return c.AddToast(t)
+	c := ui.Current()
+	if c == nil {
+		return ""
 	}
-	return ""
+	t.Title = singleLineToastText(t.Title)
+	t.Description = singleLineToastText(t.Description)
+	normKey := normalizeToastKey(t.Title, t.Description)
+	if strings.TrimSpace(t.ID) == "" && normKey != "" {
+		t.ID = "toast:" + normKey
+	}
+	st := getContextOverlayState(c)
+	var closeIDs []string
+	if st != nil {
+		st.mu.Lock()
+		// Close any existing toast with the same normalized message under a different ID.
+		if normKey != "" {
+			nextOrder := st.pushedOrder[:0]
+			for _, pid := range st.pushedOrder {
+				if pid != t.ID && st.pushedNormByID[pid] == normKey {
+					closeIDs = append(closeIDs, pid)
+					delete(st.pushedNormByID, pid)
+					continue
+				}
+				nextOrder = append(nextOrder, pid)
+			}
+			st.pushedOrder = nextOrder
+		}
+		// Refresh position of existing ID or evict oldest beyond maxVisibleToasts.
+		existingIdx := -1
+		for i, pid := range st.pushedOrder {
+			if pid == t.ID {
+				existingIdx = i
+				break
+			}
+		}
+		if existingIdx >= 0 {
+			st.pushedOrder = append(st.pushedOrder[:existingIdx], st.pushedOrder[existingIdx+1:]...)
+		}
+		for len(st.pushedOrder) >= maxVisibleToasts {
+			evict := st.pushedOrder[0]
+			st.pushedOrder = st.pushedOrder[1:]
+			delete(st.pushedNormByID, evict)
+			closeIDs = append(closeIDs, evict)
+		}
+		st.mu.Unlock()
+	}
+	for _, cid := range closeIDs {
+		c.CloseToast(cid)
+	}
+	id := c.AddToast(t)
+	if st != nil && id != "" {
+		st.mu.Lock()
+		st.pushedOrder = append(st.pushedOrder, id)
+		st.pushedNormByID[id] = normKey
+		st.mu.Unlock()
+	}
+	return id
 }
 
-// ToastMessage posts a short informational toast message to the current window context.
+// ToastMessage posts a short deduplicated informational toast message to the current window context.
 func ToastMessage(message string) {
-	if c := ui.Current(); c != nil {
-		c.Toast(message)
-	}
+	PushToast(ui.Toast{Title: message, Type: "info"})
 }

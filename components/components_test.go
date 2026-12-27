@@ -402,7 +402,11 @@ func TestToastsObsidianNoticeThemesAndAction(t *testing.T) {
 				t.Fatalf("click ShowAll: %v", err)
 			}
 			tt.Advance(200 * time.Millisecond)
-			for _, want := range []string{"Info note", "Warning note", "Error note", "Retry"} {
+			// Stack is strictly capped to the newest 2 notices; oldest ("Info note") is evicted.
+			if tt.HasText("Info note") {
+				t.Fatalf("expected oldest toast 'Info note' evicted by 2-toast cap, texts=%v", tt.Texts())
+			}
+			for _, want := range []string{"Warning note", "Error note", "Retry"} {
 				if !tt.HasText(want) {
 					t.Fatalf("missing toast text %q", want)
 				}
@@ -410,8 +414,8 @@ func TestToastsObsidianNoticeThemesAndAction(t *testing.T) {
 			if tt.HasText("关闭") {
 				t.Fatal("Obsidian-style toast should not render a close button")
 			}
-			if err := tt.Hover("Info note"); err != nil {
-				t.Fatalf("hover Info note: %v", err)
+			if err := tt.Hover("Warning note"); err != nil {
+				t.Fatalf("hover Warning note: %v", err)
 			}
 			tt.Frame()
 			if tt.Image() == nil {
@@ -439,6 +443,134 @@ func TestToastsObsidianNoticeThemesAndAction(t *testing.T) {
 				t.Fatal("warning toast should be dismissed on card click")
 			}
 		})
+	}
+}
+
+func TestToastDedupSingleLineAndNonBlockingPlacement(t *testing.T) {
+	headerClicks := 0
+	tt := ui.NewTester(func() {
+		Toasts()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
+			// Simulate top-right page header CTA bar at y ~ 12..44px
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8)).Children(func() {
+				Button("PushDup", ButtonSecondary).OnClick(func() {
+					PushToast(ui.Toast{Title: "  已复制路径  ", Type: "info"})
+					PushToast(ui.Toast{Title: "已复制路径", Type: "info"})
+					PushToast(ui.Toast{Title: "已复制路径\n", Type: "info"})
+				})
+				Button("PushLong", ButtonSecondary).OnClick(func() {
+					PushToast(ui.Toast{
+						Title:       "这是一条非常长的实验提示消息用于验证单行截断而不会折成两行或者三行遮挡页面按钮",
+						Description: "附带同样很长的补充说明文字",
+						Type:        "warning",
+					})
+				})
+				Button("+ 新建笔记", ButtonPrimary).OnClick(func() { headerClicks++ })
+			})
+		})
+	}, 960, 600)
+
+	assertNoUntracked(t, tt)
+
+	// 1. Repeated normalized pushes deduplicate to a single toast instance.
+	if err := tt.Click("PushDup"); err != nil {
+		t.Fatalf("click PushDup: %v", err)
+	}
+	tt.Advance(150 * time.Millisecond)
+	count := 0
+	for _, txt := range tt.Texts() {
+		if txt == "已复制路径" {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("expected deduplicated toast count=1, got %d (texts=%v)", count, tt.Texts())
+	}
+
+	// 2. Toast is anchored below desktop header CTA toolbar (>= 90px) and never blocks header clicks.
+	toastRect, ok := tt.Find("已复制路径")
+	if !ok {
+		t.Fatalf("could not locate toast bounds")
+	}
+	if toastRect.Y < 88 {
+		t.Fatalf("expected desktop toast below header CTA toolbar (Y >= 88), got Y=%.1f", toastRect.Y)
+	}
+	if err := tt.Click("+ 新建笔记"); err != nil {
+		t.Fatalf("header CTA blocked by toast layer: %v", err)
+	}
+	if headerClicks != 1 {
+		t.Fatalf("expected headerClicks=1, got %d", headerClicks)
+	}
+
+	// 3. Long toast text stays strictly single-line (compact height <= 44px).
+	if err := tt.Click("PushLong"); err != nil {
+		t.Fatalf("click PushLong: %v", err)
+	}
+	tt.Advance(150 * time.Millisecond)
+	longRect, ok := tt.Find("这是一条非常长的实验提示消息用于验证单行截断而不会折成两行或者三行遮挡页面按钮")
+	if !ok {
+		t.Fatalf("long toast not found, texts=%v", tt.Texts())
+	}
+	if longRect.H > 44 {
+		t.Fatalf("expected single-line toast height <= 44px, got %.1f", longRect.H)
+	}
+}
+
+func TestTooltipSuppressedWhenContextMenuOrPopoverOpen(t *testing.T) {
+	popOpen := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		c := ui.Current()
+		c.SetMenuPresentation(ui.PopoverMenus)
+		Toasts()
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(24), s.Gap(16)).Children(func() {
+			row := Button("TargetRow", ButtonOutline)
+			Tooltip(row, "RowHoverTip")
+			row.ContextMenu(func(m *ui.Menu) {
+				m.Item("OpenNote")
+				m.Item("DeleteNote")
+			})
+			popBtn := Button("PopTrigger", ButtonOutline).OnClick(func() { popOpen.Set(!popOpen.Peek()) })
+			Tooltip(popBtn, "PopHoverTip")
+			Popover(popBtn, popOpen, func(panel ui.Element) {
+				ui.Text("PopoverBody")
+			})
+		})
+	}, 640, 480)
+
+	// Hover TargetRow -> tooltip appears normally when no menu is open.
+	if err := tt.Hover("TargetRow"); err != nil {
+		t.Fatalf("hover TargetRow: %v", err)
+	}
+	tt.Advance(700 * time.Millisecond)
+	if !tt.HasText("RowHoverTip") {
+		t.Fatalf("expected RowHoverTip visible before context menu opens, texts=%v", tt.Texts())
+	}
+
+	// Open context menu on TargetRow -> tooltip must immediately suppress.
+	if err := tt.RightClick("TargetRow"); err != nil {
+		t.Fatalf("right click TargetRow: %v", err)
+	}
+	tt.Frame()
+	if !tt.HasText("OpenNote") {
+		t.Fatalf("expected context menu item OpenNote visible, texts=%v", tt.Texts())
+	}
+	if tt.HasText("RowHoverTip") {
+		t.Fatalf("tooltip RowHoverTip must be suppressed while context menu is open, texts=%v", tt.Texts())
+	}
+
+	// Dismiss context menu, open Popover -> hover tooltip on another button must stay suppressed.
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if err := tt.Click("PopTrigger"); err != nil {
+		t.Fatalf("click PopTrigger: %v", err)
+	}
+	tt.Frame()
+	if err := tt.Hover("TargetRow"); err != nil {
+		t.Fatalf("hover TargetRow with popover open: %v", err)
+	}
+	tt.Advance(700 * time.Millisecond)
+	if tt.HasText("RowHoverTip") {
+		t.Fatalf("tooltip RowHoverTip must stay suppressed while popover is open, texts=%v", tt.Texts())
 	}
 }
 

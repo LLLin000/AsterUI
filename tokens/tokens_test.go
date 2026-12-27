@@ -259,13 +259,13 @@ func TestFourMaterialPresetsLightAndDark(t *testing.T) {
 
 	cases := []expectation{
 		{PresetPaper, false, "#EDEDEB", "#EDEDEB", "#F4F4F3", "#FFFFFF", "#F7F7F5", "#F0F0EE", "#E9E9E7", "#141416", "#6E6E73", "#18181B", "#FFFFFF", "#18181B", "#B84323", "#B83B37", "#2E6F4E"},
-		{PresetPaper, true, "#070708", "#0B0B0D", "#0E0E10", "#131316", "#1A1A1E", "#222227", "#222227", "#F2F2F4", "#888890", "#EAEAEF", "#0D0D0F", "#EAEAEF", "#E06B4D", "#E06B66", "#52A67A"},
+		{PresetPaper, true, "#070708", "#0B0B0D", "#0E0E10", "#131316", "#1A1A1E", "#222227", "#222227", "#F2F2F4", "#888890", "#EAEAEF", "#0D0D0F", "#EAEAEF", "#E06B4D", "#F47B76", "#52A67A"},
 		{PresetWarm, false, "#ECE9E1", "#ECE9E1", "#F5F3EE", "#FCFBF8", "#F3F0E8", "#ECE8DE", "#E8E3D8", "#1D1B18", "#736E65", "#2B6457", "#FCFBF8", "#2B6457", "#B8502A", "#B8443A", "#2B6457"},
-		{PresetWarm, true, "#0B1210", "#0F1815", "#121D1A", "#172420", "#1E2E29", "#263933", "#233630", "#E9F1ED", "#8CA59C", "#6DC4B0", "#0B1210", "#6DC4B0", "#E37C54", "#E27C74", "#6DC4B0"},
+		{PresetWarm, true, "#0B1210", "#0F1815", "#121D1A", "#172420", "#1E2E29", "#263933", "#233630", "#E9F1ED", "#8CA59C", "#6DC4B0", "#0B1210", "#6DC4B0", "#E37C54", "#F28A82", "#6DC4B0"},
 		{PresetAmber, false, "#E9E8E4", "#E9E8E4", "#F2F1EE", "#FAF9F7", "#F0EFEA", "#EAE8E2", "#E6E4DD", "#171718", "#6D6C68", "#171718", "#FAF9F7", "#B4631E", "#B4631E", "#B53D37", "#367255"},
-		{PresetAmber, true, "#110E0C", "#171310", "#1B1613", "#221C18", "#2A231E", "#332A24", "#2E2620", "#F2EBE0", "#A39686", "#E59642", "#14100D", "#E59642", "#E59642", "#E36B5E", "#67AD84"},
+		{PresetAmber, true, "#110E0C", "#171310", "#1B1613", "#221C18", "#2A231E", "#332A24", "#2E2620", "#F2EBE0", "#A39686", "#E59642", "#14100D", "#E59642", "#E59642", "#F47D70", "#67AD84"},
 		{PresetZinc, false, "#EAECEB", "#EAECEB", "#F3F4F3", "#FFFFFF", "#F6F7F7", "#ECEFEE", "#E5E9EC", "#181D22", "#69727A", "#344E63", "#FFFFFF", "#344E63", "#B35C32", "#B3473B", "#37715B"},
-		{PresetZinc, true, "#13181E", "#181E26", "#1C232C", "#222B35", "#293440", "#313E4C", "#2B3744", "#ECF1F6", "#92A2B3", "#8AB0CE", "#11161C", "#8AB0CE", "#EA8679", "#E4827B", "#6FB89C"},
+		{PresetZinc, true, "#13181E", "#181E26", "#1C232C", "#222B35", "#293440", "#313E4C", "#2B3744", "#ECF1F6", "#92A2B3", "#8AB0CE", "#11161C", "#8AB0CE", "#EA8679", "#F39089", "#6FB89C"},
 	}
 
 	for _, tc := range cases {
@@ -315,6 +315,11 @@ func TestFourMaterialPresetsLightAndDark(t *testing.T) {
 		if r := contrastRatio(tok.AccentText, tok.Accent); r < 4.5 {
 			t.Errorf("preset=%s dark=%t: AccentText/Accent contrast=%.2f, want >= 4.5", tc.preset, tc.dark, r)
 		}
+		if tc.dark {
+			if r := contrastRatio(tok.Danger, tok.Surface); r < 5.5 {
+				t.Errorf("preset=%s dark=true: Danger/Surface contrast=%.2f, want >= 5.5 for dark menu legibility", tc.preset, r)
+			}
+		}
 	}
 
 	// Backward compatibility: unknown/legacy presets fall back to PresetPaper.
@@ -359,7 +364,7 @@ func TestDarkroomStudioOLEDTheme(t *testing.T) {
 				t.Errorf("reqDark=%t %s luminance too bright (0x%02X > 0xE2) for low-glare darkroom", reqDark, name, col.R)
 			}
 		}
-		// Contrast: primary Text and AccentText must meet WCAG AA (>= 4.5:1).
+		// Contrast: primary Text, Danger, and AccentText must meet high legibility on OLED surfaces.
 		if r := contrastRatio(tok.Text, tok.Canvas); r < 4.5 {
 			t.Errorf("reqDark=%t Text/Canvas contrast=%.2f, want >= 4.5", reqDark, r)
 		}
@@ -368,6 +373,18 @@ func TestDarkroomStudioOLEDTheme(t *testing.T) {
 		}
 		if r := contrastRatio(tok.AccentText, tok.Accent); r < 4.5 {
 			t.Errorf("reqDark=%t AccentText/Accent contrast=%.2f, want >= 4.5", reqDark, r)
+		}
+		if r := contrastRatio(tok.Danger, tok.Surface); r < 6.5 {
+			t.Errorf("reqDark=%t OLED Danger/Surface contrast=%.2f, want >= 6.5", reqDark, r)
+		}
+		if tok.Accent == tok.Text || int(tok.Accent.R)-int(tok.Text.R) < 20 {
+			t.Errorf("reqDark=%t OLED Accent (%+v) should stay crisply distinct from body Text (%+v)", reqDark, tok.Accent, tok.Text)
+		}
+		if tok.InfoText == tok.Text {
+			t.Errorf("reqDark=%t OLED InfoText must not equal body Text", reqDark)
+		}
+		if tok.CodeBg == tok.Surface || tok.CodeBg == tok.Elevated || tok.CodeBg == tok.Canvas {
+			t.Errorf("reqDark=%t OLED CodeBg (%+v) should have crisp tint distinction from Canvas/Surface/Elevated", reqDark, tok.CodeBg)
 		}
 		th := applyTokensToTheme(tok)
 		if !th.Dark || th.Background != s.Hex("#000000") || th.Text != s.Hex("#C4C4C4") {

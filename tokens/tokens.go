@@ -462,17 +462,17 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 		t.RecessedWell = s.Hex("#1A1A1A")
 		t.SelectedRow = s.Hex("#202020")
 		t.Text, t.TextMuted = s.Hex("#C4C4C4"), s.Hex("#8A8A8A")
-		t.Accent, t.AccentHover, t.AccentText = s.Hex("#D0D0D0"), s.Hex("#E2E2E2"), s.Hex("#0A0A0A")
-		t.InfoText, t.InfoBg = s.Hex("#C4C4C4"), s.RGBA(255, 255, 255, 0.07)
-		t.SpecularRimTop = s.RGBA(255, 255, 255, 0.11)
-		t.Border = s.RGBA(255, 255, 255, 0.065)
-		t.BorderSubtle = s.RGBA(255, 255, 255, 0.04)
-		t.BorderStrong = s.RGBA(255, 255, 255, 0.14)
-		t.HairlineDivider = s.RGBA(255, 255, 255, 0.055)
-		t.ShadowAmbient = s.RGBA(0, 0, 0, 0.68)
-		t.ShadowColor = s.RGBA(0, 0, 0, 0.86)
+		t.Accent, t.AccentHover, t.AccentText = s.Hex("#E2E2E2"), s.Hex("#EFEFEF"), s.Hex("#0A0A0A")
+		t.InfoText, t.InfoBg = s.Hex("#7DB4F0"), s.RGBA(125, 180, 240, 0.16)
+		t.SpecularRimTop = s.RGBA(255, 255, 255, 0.14)
+		t.Border = s.RGBA(255, 255, 255, 0.11)
+		t.BorderSubtle = s.RGBA(255, 255, 255, 0.065)
+		t.BorderStrong = s.RGBA(255, 255, 255, 0.20)
+		t.HairlineDivider = s.RGBA(255, 255, 255, 0.075)
+		t.ShadowAmbient = s.RGBA(0, 0, 0, 0.78)
+		t.ShadowColor = s.RGBA(0, 0, 0, 0.94)
 		t.AmbientGlow = s.Transparent
-		t.Warning, t.Danger, t.Success = s.Hex("#C48A47"), s.Hex("#C4605C"), s.Hex("#5A9E78")
+		t.Warning, t.Danger, t.Success = s.Hex("#D99B52"), s.Hex("#F47B76"), s.Hex("#66B589")
 	case PresetWarm: // 2B: Warm Alabaster × Mineral Celadon / Deep Botanical Pine-Jade × Song Celadon
 		if dark {
 			t.RailBackground, t.SidebarBackground = s.Hex("#0B1210"), s.Hex("#0F1815")
@@ -490,7 +490,7 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 			t.ShadowAmbient = s.RGBA(3, 10, 8, 0.42)
 			t.ShadowColor = s.RGBA(2, 8, 6, 0.62)
 			t.AmbientGlow = s.RGBA(105, 196, 174, 0.045)
-			t.Warning, t.Danger, t.Success = s.Hex("#E37C54"), s.Hex("#E27C74"), s.Hex("#6DC4B0")
+			t.Warning, t.Danger, t.Success = s.Hex("#E37C54"), s.Hex("#F28A82"), s.Hex("#6DC4B0")
 		} else {
 			t.RailBackground, t.SidebarBackground = s.Hex("#ECE9E1"), s.Hex("#ECE9E1")
 			t.Canvas, t.Surface, t.Elevated = s.Hex("#F5F3EE"), s.Hex("#FCFBF8"), s.Hex("#F3F0E8")
@@ -526,7 +526,7 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 			t.ShadowAmbient = s.RGBA(10, 6, 3, 0.44)
 			t.ShadowColor = s.RGBA(6, 3, 1, 0.64)
 			t.AmbientGlow = s.RGBA(230, 152, 65, 0.045)
-			t.Warning, t.Danger, t.Success = s.Hex("#E59642"), s.Hex("#E36B5E"), s.Hex("#67AD84")
+			t.Warning, t.Danger, t.Success = s.Hex("#E59642"), s.Hex("#F47D70"), s.Hex("#67AD84")
 		} else {
 			t.RailBackground, t.SidebarBackground = s.Hex("#E9E8E4"), s.Hex("#E9E8E4")
 			t.Canvas, t.Surface, t.Elevated = s.Hex("#F2F1EE"), s.Hex("#FAF9F7"), s.Hex("#F0EFEA")
@@ -562,7 +562,7 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 			t.ShadowAmbient = s.RGBA(8, 12, 18, 0.36)
 			t.ShadowColor = s.RGBA(6, 9, 14, 0.54)
 			t.AmbientGlow = s.RGBA(145, 180, 215, 0.045)
-			t.Warning, t.Danger, t.Success = s.Hex("#EA8679"), s.Hex("#E4827B"), s.Hex("#6FB89C")
+			t.Warning, t.Danger, t.Success = s.Hex("#EA8679"), s.Hex("#F39089"), s.Hex("#6FB89C")
 		} else {
 			t.RailBackground, t.SidebarBackground = s.Hex("#EAECEB"), s.Hex("#EAECEB")
 			t.Canvas, t.Surface, t.Elevated = s.Hex("#F3F4F3"), s.Hex("#FFFFFF"), s.Hex("#F6F7F7")
@@ -591,14 +591,14 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 			t.Accent, t.AccentHover, t.AccentText = s.Hex("#EAEAEF"), s.Hex("#FFFFFF"), s.Hex("#0D0D0F")
 			t.InfoText, t.InfoBg = s.Hex("#EAEAEF"), s.RGBA(234, 234, 239, 0.10)
 			t.SpecularRimTop = s.RGBA(255, 255, 255, 0.13)
-			t.Border = s.RGBA(255, 255, 255, 0.08)
-			t.BorderSubtle = s.RGBA(255, 255, 255, 0.055)
-			t.BorderStrong = s.RGBA(255, 255, 255, 0.19)
-			t.HairlineDivider = s.RGBA(255, 255, 255, 0.06)
-			t.ShadowAmbient = s.RGBA(0, 0, 0, 0.48)
-			t.ShadowColor = s.RGBA(0, 0, 0, 0.72)
+			t.Border = s.RGBA(255, 255, 255, 0.10)
+			t.BorderSubtle = s.RGBA(255, 255, 255, 0.065)
+			t.BorderStrong = s.RGBA(255, 255, 255, 0.21)
+			t.HairlineDivider = s.RGBA(255, 255, 255, 0.07)
+			t.ShadowAmbient = s.RGBA(0, 0, 0, 0.54)
+			t.ShadowColor = s.RGBA(0, 0, 0, 0.80)
 			t.AmbientGlow = s.RGBA(255, 255, 255, 0.03)
-			t.Warning, t.Danger, t.Success = s.Hex("#E06B4D"), s.Hex("#E06B66"), s.Hex("#52A67A")
+			t.Warning, t.Danger, t.Success = s.Hex("#E06B4D"), s.Hex("#F47B76"), s.Hex("#52A67A")
 		} else {
 			t.RailBackground, t.SidebarBackground = s.Hex("#EDEDEB"), s.Hex("#EDEDEB")
 			t.Canvas, t.Surface, t.Elevated = s.Hex("#F4F4F3"), s.Hex("#FFFFFF"), s.Hex("#F7F7F5")
@@ -676,7 +676,7 @@ func populateAliases(t Tokens) Tokens {
 		if !t.ShadowAmbient.IsSet() {
 			t.ShadowAmbient = s.RGBA(0, 0, 0, 0.36)
 		}
-		t.Scrim = s.RGBA(0, 0, 0, 0.56)
+		t.Scrim = s.RGBA(0, 0, 0, 0.68)
 		if !t.ShadowColor.IsSet() {
 			t.ShadowColor = s.RGBA(0, 0, 0, 0.50)
 		}
@@ -684,7 +684,7 @@ func populateAliases(t Tokens) Tokens {
 		t.ElementHover = t.SelectedRow
 		t.ElementActive = t.BorderStrong.Alpha(0.55)
 		t.ElementSelected = t.SelectedRow
-		t.ElementDisabled = t.Elevated.Alpha(0.45)
+		t.ElementDisabled = t.Elevated.Alpha(0.55)
 		t.GhostSelected = t.Accent.Alpha(0.18)
 		t.TextPlaceholder = t.TextMuted.Alpha(0.72)
 		t.TextDisabled = t.TextMuted.Alpha(0.48)
@@ -738,9 +738,9 @@ func populateAliases(t Tokens) Tokens {
 	t.BorderSelected = t.Accent
 	t.BorderDisabled = t.BorderSubtle
 	if t.Dark {
-		t.SuccessBg = t.Success.Alpha(0.15)
-		t.WarningBg = t.Warning.Alpha(0.17)
-		t.DangerBg = t.Danger.Alpha(0.15)
+		t.SuccessBg = t.Success.Alpha(0.16)
+		t.WarningBg = t.Warning.Alpha(0.18)
+		t.DangerBg = t.Danger.Alpha(0.18)
 	} else {
 		t.SuccessBg = t.Success.Alpha(0.11)
 		t.WarningBg = t.Warning.Alpha(0.13)
@@ -760,7 +760,11 @@ func populateAliases(t Tokens) Tokens {
 	if !t.AmbientGlow.IsSet() {
 		t.AmbientGlow = s.Transparent
 	}
-	t.CodeBg = t.Elevated
+	if t.Preset == PresetDarkroom {
+		t.CodeBg = s.Hex("#1E242C")
+	} else {
+		t.CodeBg = t.Elevated
+	}
 	return t
 }
 
