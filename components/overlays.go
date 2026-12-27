@@ -190,10 +190,16 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V, shortcut ...string) ui
 }
 
 // Toasts installs AsterUI's unified top-right Obsidian-style floating notice viewport.
-// Notices adapt across light, dark, and 630nm darkroom themes using tokens only;
+// Notices adapt across light, dark, and OLED darkroom themes using tokens only;
 // clicking anywhere on a notice dismisses it.
 // Trigger non-blocking toasts via PushToast, ToastMessage, or ui.Current().AddToast.
 func Toasts() {
+	ToastsWithRightInset(0)
+}
+
+// ToastsWithRightInset installs AsterUI's floating notice viewport shifted left
+// by extraRight pixels on desktop (e.g. when a right-side inspector or chat drawer is open).
+func ToastsWithRightInset(extraRight float32) {
 	c := ui.Current()
 	ui.ToastViewportBase(func(v ui.Element) {
 		v.Style(
@@ -202,6 +208,9 @@ func Toasts() {
 				right := float32(tok.Spacing16)
 				if c != nil && c.Size().Get().Width >= 680 {
 					right = float32(tok.Spacing48) + float32(tok.Spacing8)
+					if extraRight > 0 {
+						right += extraRight
+					}
 				}
 				return s.Of(
 					s.Top(float32(tok.Spacing48)+float32(tok.Spacing8)),

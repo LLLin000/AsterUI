@@ -461,7 +461,7 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 		t.Canvas, t.Surface, t.Elevated = s.Hex("#000000"), s.Hex("#0C0C0C"), s.Hex("#141414")
 		t.RecessedWell = s.Hex("#1A1A1A")
 		t.SelectedRow = s.Hex("#202020")
-		t.Text, t.TextMuted = s.Hex("#C4C4C4"), s.Hex("#737373")
+		t.Text, t.TextMuted = s.Hex("#C4C4C4"), s.Hex("#8A8A8A")
 		t.Accent, t.AccentHover, t.AccentText = s.Hex("#D0D0D0"), s.Hex("#E2E2E2"), s.Hex("#0A0A0A")
 		t.InfoText, t.InfoBg = s.Hex("#C4C4C4"), s.RGBA(255, 255, 255, 0.07)
 		t.SpecularRimTop = s.RGBA(255, 255, 255, 0.11)
@@ -633,10 +633,10 @@ func populateAliases(t Tokens) Tokens {
 	if t.Dark {
 		if t.Preset == PresetDarkroom {
 			// Whisper-quiet achromatic washes & hairlines (DaVinci Resolve / Capture One studio darkroom).
-			t.Fill1 = s.RGBA(255, 255, 255, 0.025)
-			t.Fill2 = s.RGBA(255, 255, 255, 0.045)
-			t.Fill3 = s.RGBA(255, 255, 255, 0.075)
-			t.Fill4 = s.RGBA(255, 255, 255, 0.11)
+			t.Fill1 = s.RGBA(255, 255, 255, 0.045)
+			t.Fill2 = s.RGBA(255, 255, 255, 0.065)
+			t.Fill3 = s.RGBA(255, 255, 255, 0.095)
+			t.Fill4 = s.RGBA(255, 255, 255, 0.13)
 			t.Line1 = s.RGBA(255, 255, 255, 0.05)
 			t.Line2 = s.RGBA(255, 255, 255, 0.075)
 			t.Line3 = s.RGBA(255, 255, 255, 0.12)
@@ -737,10 +737,19 @@ func populateAliases(t Tokens) Tokens {
 	t.BorderFocused = t.Accent
 	t.BorderSelected = t.Accent
 	t.BorderDisabled = t.BorderSubtle
-	t.SuccessBg, t.SuccessText = t.Surface, t.Success
-	t.WarningBg, t.WarningText = t.Surface, t.Warning
-	t.DangerBg, t.DangerText = t.Surface, t.Danger
-	t.NeutralBg, t.NeutralText = t.Surface, t.TextMuted
+	if t.Dark {
+		t.SuccessBg = t.Success.Alpha(0.15)
+		t.WarningBg = t.Warning.Alpha(0.17)
+		t.DangerBg = t.Danger.Alpha(0.15)
+	} else {
+		t.SuccessBg = t.Success.Alpha(0.11)
+		t.WarningBg = t.Warning.Alpha(0.13)
+		t.DangerBg = t.Danger.Alpha(0.11)
+	}
+	t.SuccessText = t.Success
+	t.WarningText = t.Warning
+	t.DangerText = t.Danger
+	t.NeutralBg, t.NeutralText = t.Elevated, t.TextMuted
 	t.AccentSoftBg = t.SelectedRow
 	if !t.InfoBg.IsSet() {
 		t.InfoBg = t.Elevated

@@ -379,6 +379,37 @@ func TestDarkroomStudioOLEDTheme(t *testing.T) {
 	if lt := LightTokens(); !lt.Dark || lt.Canvas != s.Hex("#000000") {
 		t.Fatalf("LightTokens() with PresetDarkroom must stay dark OLED black, got dark=%t canvas=%+v", lt.Dark, lt.Canvas)
 	}
+	dk := TokensForConfig(PresetDarkroom, DensityDefault, true, true, 1.0)
+	if dk.TextMuted != s.Hex("#8A8A8A") {
+		t.Fatalf("PresetDarkroom TextMuted = %+v, want #8A8A8A", dk.TextMuted)
+	}
+	if r := contrastRatio(dk.TextMuted, dk.Surface); r < 5.0 {
+		t.Fatalf("PresetDarkroom TextMuted/Surface contrast = %.2f, want >= 5.0", r)
+	}
+	if dk.Fill1 != s.RGBA(255, 255, 255, 0.045) {
+		t.Fatalf("PresetDarkroom Fill1 = %+v, want rgba(255,255,255,0.045)", dk.Fill1)
+	}
+	if !(dk.Fill1.A < dk.Fill2.A && dk.Fill2.A < dk.Fill3.A && dk.Fill3.A < dk.Fill4.A) {
+		t.Fatalf("PresetDarkroom Fill1..4 must strictly increase: %d %d %d %d", dk.Fill1.A, dk.Fill2.A, dk.Fill3.A, dk.Fill4.A)
+	}
+	for _, tc := range []struct {
+		name string
+		tok  Tokens
+	}{
+		{"light", TokensForConfig(PresetPaper, DensityDefault, false, true, 1.0)},
+		{"dark", TokensForConfig(PresetPaper, DensityDefault, true, true, 1.0)},
+		{"oled", dk},
+	} {
+		if tc.tok.NeutralBg != tc.tok.Elevated {
+			t.Errorf("%s: NeutralBg = %+v, want Elevated %+v", tc.name, tc.tok.NeutralBg, tc.tok.Elevated)
+		}
+		if tc.tok.SuccessBg == tc.tok.Surface || tc.tok.WarningBg == tc.tok.Surface || tc.tok.DangerBg == tc.tok.Surface {
+			t.Errorf("%s: semantic Bg tokens must not alias plain Surface", tc.name)
+		}
+		if tc.tok.SuccessBg.A == 0 || tc.tok.WarningBg.A == 0 || tc.tok.DangerBg.A == 0 {
+			t.Errorf("%s: semantic Bg tokens must have non-zero translucent alpha", tc.name)
+		}
+	}
 }
 
 func TestCategoricalPaletteAndRamp(t *testing.T) {
