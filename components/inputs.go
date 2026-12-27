@@ -68,6 +68,24 @@ func TextBox(value *ui.Signal[string], opts ...TextBoxOptions) *ui.TextInputElem
 			in.Password(true)
 		}
 	}
+	// Preempt MyGo's built-in textEdit.editKey during active IME composition so leaked
+	// raw KeyPress events (Backspace/Enter/Escape/navigation on Windows TSF / Linux IBus)
+	// never delete committed prefix characters or trigger premature submit/dismiss.
+	in.OnKey(func(k ui.KeyEvent) bool {
+		if !ui.Untrack(in.Composing) {
+			return false
+		}
+		if k.Mods&(ui.Cmd|ui.Ctrl|ui.Alt) != 0 {
+			return false
+		}
+		switch k.Key {
+		case ui.KeyBackspace, ui.KeyDelete, ui.KeyEnter, ui.KeyEscape, ui.KeyTab,
+			ui.KeyUp, ui.KeyDown, ui.KeyLeft, ui.KeyRight,
+			ui.KeyHome, ui.KeyEnd, ui.KeyPageUp, ui.KeyPageDown:
+			return true
+		}
+		return false
+	})
 	return in
 }
 
@@ -86,8 +104,59 @@ func TextArea(value *ui.Signal[string]) *ui.TextAreaElement {
 	return ta
 }
 
+// NumberInputElement wraps NumberInput's outer RoleGroup while forwarding Label
+// to the inner numeric RoleTextField and disambiguating the stepper buttons.
+type NumberInputElement struct {
+	ui.Element
+	input *ui.TextInputElement
+	dec   ui.Element
+	inc   ui.Element
+}
+
+// Key assigns a stable identity key to the outer NumberInput group and returns n
+// so callers can chain .Key(...).Label(...) without losing NumberInputElement forwarding.
+func (n *NumberInputElement) Key(k any) *NumberInputElement {
+	if n == nil {
+		return nil
+	}
+	n.Element.Key(k)
+	return n
+}
+
+// Label sets the accessible name on the outer group, inner numeric text field,
+// and localized decrement/increment stepper buttons ("减少<label>" / "增加<label>").
+func (n *NumberInputElement) Label(label string) *NumberInputElement {
+	if n == nil {
+		return nil
+	}
+	trimmed := strings.TrimSpace(label)
+	n.Element.Label(trimmed)
+	if trimmed != "" {
+		n.input.Label(trimmed)
+		n.dec.Label("减少" + trimmed)
+		n.inc.Label("增加" + trimmed)
+	} else {
+		n.input.Label("")
+		n.dec.Label("减少")
+		n.inc.Label("增加")
+	}
+	return n
+}
+
+// Style applies style attributes to the outer NumberInput group and returns n
+// so callers can chain .Style(...).Label(...) or .Label(...).Style(...) freely.
+func (n *NumberInputElement) Style(attrs ...s.Attr) *NumberInputElement {
+	if n == nil {
+		return nil
+	}
+	n.Element.Style(attrs...)
+	return n
+}
+
 // NumberInput builds a numeric field with clamped stepping and - / + step buttons.
-func NumberInput(value *ui.Signal[float64], lo, hi, step float64) ui.Element {
+// Pass an optional label or chain .Label(...) so the inner RoleTextField and
+// localized decrement/increment stepper buttons expose distinct Chinese names.
+func NumberInput(value *ui.Signal[float64], lo, hi, step float64, label ...string) *NumberInputElement {
 	if step <= 0 {
 		step = 1
 	}
@@ -134,8 +203,11 @@ func NumberInput(value *ui.Signal[float64], lo, hi, step float64) ui.Element {
 		return false
 	})
 
+	var in *ui.TextInputElement
+	var decBtn, incBtn ui.Element
 	row.Children(func() {
-		in := TextBox(text).Step(step)
+		in = TextBox(text)
+		in.Step(step)
 		in.Style(s.Width(80), s.MinWidth(0), s.FontFeatures("tnum"))
 		in.OnFocus(func(focused bool) {
 			if !focused {
@@ -160,14 +232,23 @@ func NumberInput(value *ui.Signal[float64], lo, hi, step float64) ui.Element {
 			}
 		})
 
-		IconButton(lucide.Minus(), "Decrease", ButtonSecondary).
+		decBtn = IconButton(lucide.Minus(), "减少", ButtonSecondary).
 			Disabled(func() bool { return value.Get() <= lo }).
 			OnClick(func() { stepBy(-step) })
-		IconButton(lucide.Plus(), "Increase", ButtonSecondary).
+		incBtn = IconButton(lucide.Plus(), "增加", ButtonSecondary).
 			Disabled(func() bool { return value.Get() >= hi }).
 			OnClick(func() { stepBy(step) })
 	})
-	return row
+	el := &NumberInputElement{
+		Element: row,
+		input:   in,
+		dec:     decBtn,
+		inc:     incBtn,
+	}
+	if len(label) > 0 && strings.TrimSpace(label[0]) != "" {
+		el.Label(label[0])
+	}
+	return el
 }
 
 // SelectOption represents a selectable item in Select.

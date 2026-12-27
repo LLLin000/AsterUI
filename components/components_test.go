@@ -152,17 +152,17 @@ func TestInputsAndSelectAndTagInput(t *testing.T) {
 		t.Fatalf("name = %q, want %q", name.Peek(), "Aster")
 	}
 
-	if err := tt.Click("Increase"); err != nil {
-		t.Fatalf("click Increase: %v", err)
+	if err := tt.Click("增加"); err != nil {
+		t.Fatalf("click 增加: %v", err)
 	}
 	if count.Peek() != 3.0 {
-		t.Fatalf("count after Increase = %v, want 3", count.Peek())
+		t.Fatalf("count after 增加 = %v, want 3", count.Peek())
 	}
-	if err := tt.Click("Decrease"); err != nil {
-		t.Fatalf("click Decrease: %v", err)
+	if err := tt.Click("减少"); err != nil {
+		t.Fatalf("click 减少: %v", err)
 	}
 	if count.Peek() != 2.0 {
-		t.Fatalf("count after Decrease = %v, want 2", count.Peek())
+		t.Fatalf("count after 减少 = %v, want 2", count.Peek())
 	}
 
 	if err := tt.Click("Mode"); err != nil {
@@ -340,7 +340,7 @@ func TestOverlaysAndToasts(t *testing.T) {
 		t.Fatal("tooltip text not shown after hover delay")
 	}
 
-	// Toast push & click-anywhere-to-dismiss (Obsidian Notice style, no × button)
+	// Toast push & automatic dismissal (passive Obsidian Notice is click-through, no × button)
 	if err := tt.Click("Notify"); err != nil {
 		t.Fatalf("click Notify: %v", err)
 	}
@@ -348,12 +348,9 @@ func TestOverlaysAndToasts(t *testing.T) {
 	if !tt.HasText("Saved") || !tt.HasText("Changes written") {
 		t.Fatal("toast text not visible")
 	}
-	if err := tt.Click("Saved"); err != nil {
-		t.Fatalf("dismiss toast by clicking notice: %v", err)
-	}
-	tt.Advance(200 * time.Millisecond)
+	tt.Advance(5 * time.Second)
 	if tt.HasText("Changes written") {
-		t.Fatal("toast should be dismissed")
+		t.Fatal("toast should auto-dismiss after timeout")
 	}
 }
 
@@ -434,13 +431,10 @@ func TestToastsObsidianNoticeThemesAndAction(t *testing.T) {
 				t.Fatal("error toast should be dismissed after clicking action")
 			}
 
-			// Clicking anywhere on a remaining notice dismisses it.
-			if err := tt.Click("Check value"); err != nil {
-				t.Fatalf("click warning toast body: %v", err)
-			}
-			tt.Advance(200 * time.Millisecond)
+			// Remaining passive notice stays click-through and auto-dismisses after timeout.
+			tt.Advance(5 * time.Second)
 			if tt.HasText("Warning note") {
-				t.Fatal("warning toast should be dismissed on card click")
+				t.Fatal("warning toast should auto-dismiss after timeout")
 			}
 		})
 	}
@@ -945,3 +939,159 @@ func TestNativeWidgetsWrappers(t *testing.T) {
 		t.Fatal("nil rendered image for native widgets")
 	}
 }
+
+func TestNumberInputAccessibilityAndLocalizedSteppers(t *testing.T) {
+	male := ui.NewSignal(3.0)
+	female := ui.NewSignal(4.0)
+	weight := ui.NewSignal(22.5)
+
+	tt := ui.NewTester(func() {
+		tokens.Apply(ui.Current())
+		ui.Column().Style(s.Padding(16), s.Gap(12), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			// Matches AsterLab callers: chained .Label(...), .Style(...).Label(...), and optional label parameter.
+			NumberInput(male, 0, 100, 1).Label("雄性数量")
+			NumberInput(female, 0, 100, 1).Style(s.Width(s.Fill)).Label("雌性数量")
+			NumberInput(weight, 0, 25000, 0.1, "体重").Style(s.Width(s.Fill))
+		})
+	}, 520, 360)
+
+	assertNoUntracked(t, tt)
+	if writes := tt.OwnedWrites(); len(writes) > 0 {
+		t.Fatalf("unexpected owned writes: %v", writes)
+	}
+
+	all := tt.AccessAll()
+	textFields := map[string]bool{}
+	buttons := map[string]bool{}
+	for _, a := range all {
+		if a.Name == "Decrease" || a.Name == "Increase" {
+			t.Fatalf("found raw English stepper button label %q in AccessAll()", a.Name)
+		}
+		if a.Role == ui.RoleTextField {
+			if a.Name == "" {
+				t.Fatalf("found nameless RoleTextField in NumberInput: %+v", a)
+			}
+			textFields[a.Name] = true
+		}
+		if a.Role == ui.RoleButton {
+			buttons[a.Name] = true
+		}
+	}
+	for _, wantField := range []string{"雄性数量", "雌性数量", "体重"} {
+		if !textFields[wantField] {
+			t.Fatalf("missing named RoleTextField %q in AccessAll(); got %v", wantField, textFields)
+		}
+		if !buttons["减少"+wantField] || !buttons["增加"+wantField] {
+			t.Fatalf("missing localized stepper buttons for %q; got buttons=%v", wantField, buttons)
+		}
+	}
+
+	if err := tt.Click("增加雄性数量"); err != nil {
+		t.Fatalf("click 增加雄性数量: %v", err)
+	}
+	if male.Peek() != 4 || female.Peek() != 4 {
+		t.Fatalf("male=%v female=%v, want 4, 4", male.Peek(), female.Peek())
+	}
+	if err := tt.Click("减少雌性数量"); err != nil {
+		t.Fatalf("click 减少雌性数量: %v", err)
+	}
+	if female.Peek() != 3 {
+		t.Fatalf("female=%v, want 3", female.Peek())
+	}
+	if err := tt.Click("增加体重"); err != nil {
+		t.Fatalf("click 增加体重: %v", err)
+	}
+	if weight.Peek() != 22.6 {
+		t.Fatalf("weight=%v, want 22.6", weight.Peek())
+	}
+}
+
+func TestToastsClickThroughToUnderlyingCTA(t *testing.T) {
+	startClicks := 0
+	undoClicks := 0
+
+	tt := ui.NewTester(func() {
+		tokens.Apply(ui.Current())
+		ToastsWithRightInset(0)
+		// Place trigger top-left and place "开始执行" directly under the desktop toast zone (top-right).
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			ui.Row().Style(s.Position(s.Absolute), s.Top(12), s.Left(12), s.Gap(8)).Children(func() {
+				Button("触发轻提示", ButtonSecondary).OnClick(func() {
+					PushToast(ui.Toast{
+						Title:       "已切换至执行模式并同步计时状态",
+						Description: "可立即开始步骤",
+						Type:        "info",
+					})
+				})
+				Button("触发撤销提示", ButtonSecondary).OnClick(func() {
+					PushToast(ui.Toast{
+						Title:    "已归档一条实验记录",
+						Type:     "info",
+						Action:   "撤销",
+						OnAction: func() { undoClicks++ },
+					})
+				})
+			})
+			// Directly overlaps the desktop toast pill position (top=136, right=56).
+			ui.Box().Style(s.Position(s.Absolute), s.Top(136), s.Right(56)).Children(func() {
+				Button("开始执行", ButtonPrimary).Style(s.MinWidth(180)).OnClick(func() {
+					startClicks++
+				})
+			})
+		})
+	}, 960, 600)
+
+	assertNoUntracked(t, tt)
+
+	// 1. Show a passive toast directly covering "开始执行".
+	if err := tt.Click("触发轻提示"); err != nil {
+		t.Fatalf("click 触发轻提示: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	toastRect, ok := tt.Find("已切换至执行模式并同步计时状态")
+	if !ok {
+		t.Fatalf("passive toast not visible, texts=%v", tt.Texts())
+	}
+	btnRect, ok := tt.Find("开始执行")
+	if !ok {
+		t.Fatal("missing 开始执行 button")
+	}
+	// Confirm geometric overlap so the test genuinely exercises click-through.
+	if toastRect.X >= btnRect.X+btnRect.W || btnRect.X >= toastRect.X+toastRect.W ||
+		toastRect.Y >= btnRect.Y+btnRect.H || btnRect.Y >= toastRect.Y+toastRect.H {
+		t.Fatalf("expected passive toast %+v to overlap 开始执行 %+v", toastRect, btnRect)
+	}
+
+	// Clicking "开始执行" MUST succeed immediately on the very first click!
+	if err := tt.Click("开始执行"); err != nil {
+		t.Fatalf("开始执行 blocked by passive toast: %v", err)
+	}
+	if startClicks != 1 {
+		t.Fatalf("startClicks = %d, want 1 on first click beneath passive toast", startClicks)
+	}
+
+	// 2. Show an actionable toast ("撤销") overlapping the same region:
+	//    clicking the action button must still trigger OnAction and dismiss the toast.
+	if err := tt.Click("触发撤销提示"); err != nil {
+		t.Fatalf("click 触发撤销提示: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if !tt.HasText("撤销") {
+		t.Fatalf("actionable toast not visible, texts=%v", tt.Texts())
+	}
+	if err := tt.Click("撤销"); err != nil {
+		t.Fatalf("click 撤销 action button on toast: %v", err)
+	}
+	tt.Advance(200 * time.Millisecond)
+	if undoClicks != 1 {
+		t.Fatalf("undoClicks = %d, want 1", undoClicks)
+	}
+	if tt.HasText("已归档一条实验记录") {
+		t.Fatal("actionable toast should dismiss after clicking action button")
+	}
+
+	if writes := tt.OwnedWrites(); len(writes) > 0 {
+		t.Fatalf("unexpected owned writes during toast lifecycle: %v", writes)
+	}
+}
+

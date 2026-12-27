@@ -369,7 +369,8 @@ func Tooltip[V ui.StringValue](anchor ui.Element, text V, shortcut ...string) ui
 
 // Toasts installs AsterUI's unified top-right Obsidian-style floating notice viewport.
 // Notices adapt across light, dark, and OLED darkroom themes using tokens only;
-// clicking anywhere on a notice dismisses it.
+// passive notices are click-through so they never swallow clicks on underlying CTAs,
+// while explicit action buttons remain interactive.
 // Trigger non-blocking toasts via PushToast, ToastMessage, or ui.Current().AddToast.
 func Toasts() {
 	ToastsWithRightInset(0)
@@ -377,15 +378,16 @@ func Toasts() {
 
 // ToastsWithRightInset installs AsterUI's floating notice viewport shifted left
 // by extraRight pixels on desktop (e.g. when a right-side inspector or chat drawer is open).
-// The viewport is anchored safely below desktop page header/CTA toolbars, shrink-wraps
-// strictly to active toast pills, enforces deduplication, caps visible stack to 2 notices,
+// The viewport is anchored safely below desktop page header and Run CTA toolbars,
+// passes pointer events through passive notice bodies so underlying controls stay
+// immediately clickable, enforces deduplication, caps visible stack to 2 notices,
 // and truncates each notice cleanly to a single line.
 func ToastsWithRightInset(extraRight float32) {
 	c := ui.Current()
 	installTooltipSuppressionStyle(c)
 	st := getContextOverlayState(c)
 	ui.ToastViewportBase(func(v ui.Element) {
-		v.Style(
+		v.PassThrough(true).Style(
 			s.Position(s.Absolute),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				right := float32(tok.Spacing16)
@@ -396,8 +398,8 @@ func ToastsWithRightInset(extraRight float32) {
 						if extraRight > 0 {
 							right += extraRight
 						}
-						// Clear top title/tab bar (~38px) + page header CTA toolbar (~48px).
-						top = float32(tok.Spacing48) + float32(tok.Spacing48)
+						// Clear top title/tab bar (~44px) + doc header CTA bar (~44px) + Run CTA strip (~40px).
+						top = float32(tok.Spacing48)*2 + float32(tok.Spacing32) + float32(tok.Spacing8)
 					} else {
 						top = c.SafeArea().Peek().Top + float32(tok.Spacing48) + float32(tok.Spacing12)
 					}
@@ -432,7 +434,8 @@ func ToastsWithRightInset(extraRight float32) {
 				}
 				if normKey != "" && ex.normKey == normKey {
 					if ex.hidden != nil {
-						ex.hidden.Set(true)
+						h := ex.hidden
+						toDismiss = append(toDismiss, func() { h.Set(true) })
 					}
 					if ex.dismiss != nil {
 						toDismiss = append(toDismiss, ex.dismiss)
@@ -452,7 +455,8 @@ func ToastsWithRightInset(extraRight float32) {
 				oldest := kept[0]
 				kept = kept[1:]
 				if oldest.hidden != nil {
-					oldest.hidden.Set(true)
+					h := oldest.hidden
+					toDismiss = append(toDismiss, func() { h.Set(true) })
 				}
 				if oldest.dismiss != nil {
 					toDismiss = append(toDismiss, oldest.dismiss)
@@ -486,20 +490,28 @@ func ToastsWithRightInset(extraRight float32) {
 			})
 		}
 
-		t.Root.Hidden(hiddenSig).OnClick(t.Dismiss).Style(
+		hasAction := strings.TrimSpace(t.Action) != ""
+		root := t.Root.Hidden(hiddenSig)
+		if hasAction {
+			// Let clicks on the passive card body fall through to underlying controls
+			// while keeping the explicit ActionButton interactive.
+			root.PassThrough(true)
+		} else {
+			// Passive Obsidian-style notice: fully click-through (left/right/scroll)
+			// while remaining visible to assistive technology (RoleStatus).
+			root.IgnoreInput(true)
+		}
+		root.Style(
 			motion.FloatingBarTransition(),
 			s.Direction(s.Horizontal),
 			s.Align(s.Center),
-			s.Cursor(s.CursorPointer),
 			themeStyle(func(tok tokens.Tokens) s.Attr {
 				bg := tok.Surface.Alpha(0.96)
 				borderCol := tok.Line1
-				hoverBorder := tok.Line2
 				shadowAttr := s.Shadow(s.BoxShadow{Y: 4, Blur: 16, Color: tok.ShadowColor})
 				if tok.Dark {
 					bg = tok.Elevated
 					borderCol = tok.Line2
-					hoverBorder = tok.Line3
 					shadowAttr = s.Shadow(
 						s.BoxShadow{Y: 1, Color: tok.SpecularRimTop, Inset: true},
 						s.BoxShadow{Y: 4, Blur: 16, Color: tok.ShadowColor},
@@ -512,7 +524,6 @@ func ToastsWithRightInset(extraRight float32) {
 					s.Background(bg),
 					s.BorderWidth(1),
 					s.BorderColor(borderCol),
-					s.Hover(s.BorderColor(hoverBorder)),
 					s.MaxWidth(340),
 					s.Overflow(s.Clip),
 					shadowAttr,
@@ -521,7 +532,7 @@ func ToastsWithRightInset(extraRight float32) {
 		)
 
 		// Minimal 5px semantic status dot (Obsidian Notice style — no heavy SVG icons).
-		ui.Box().Style(
+		ui.Box().IgnoreInput(true).Style(
 			s.Width(5),
 			s.Height(5),
 			s.NoShrink(true),
@@ -544,7 +555,7 @@ func ToastsWithRightInset(extraRight float32) {
 			}),
 		)
 
-		ui.Row().Style(
+		ui.Row().IgnoreInput(true).Style(
 			s.Align(s.Center),
 			s.Grow(1),
 			s.MinWidth(0),
@@ -580,7 +591,7 @@ func ToastsWithRightInset(extraRight float32) {
 			}
 		})
 
-		if t.Action != "" {
+		if hasAction {
 			t.ActionButton().Label(t.Action).Style(
 				motion.TactilePress(),
 				s.NoShrink(true),
