@@ -168,26 +168,26 @@ func TestStrict4pxGridAndDensity(t *testing.T) {
 		t.Fatalf("unexpected radii: control=%d panel=%d dialog=%d pill=%d",
 			def.ControlRadius, def.PanelRadius, def.DialogRadius, def.PillRadius)
 	}
-	if def.TextPage != 18 || def.TextSection != 13 || def.TextBody != 13 || def.TextProse != 13 || def.TextData != 12 || def.TextMeta != 11 {
+	if def.TextPage != 22 || def.TextSection != 15 || def.TextBody != 14 || def.TextProse != 15 || def.TextData != 13 || def.TextMeta != 12 {
 		t.Fatalf("unexpected typography scale: page=%d section=%d body=%d prose=%d data=%d meta=%d",
 			def.TextPage, def.TextSection, def.TextBody, def.TextProse, def.TextData, def.TextMeta)
 	}
-	if def.IconSm != 12 || def.IconMd != 14 || def.IconLg != 16 || def.IconBoxSize != 20 {
+	if def.IconSm != 14 || def.IconMd != 16 || def.IconLg != 18 || def.IconBoxSize != 24 {
 		t.Fatalf("unexpected icon sizes: sm=%d md=%d lg=%d box=%d",
 			def.IconSm, def.IconMd, def.IconLg, def.IconBoxSize)
 	}
-	if def.ButtonHeight != 26 || def.InputHeight != 26 || def.RowHeight != 24 {
+	if def.ButtonHeight != 28 || def.InputHeight != 30 || def.RowHeight != 28 {
 		t.Fatalf("unexpected default control heights: btn=%d inp=%d row=%d",
 			def.ButtonHeight, def.InputHeight, def.RowHeight)
 	}
 
 	comp := TokensForConfig(PresetPaper, DensityCompact, false, true, 1.0)
-	if comp.ButtonHeight != 22 || comp.InputHeight != 22 || comp.RowHeight != 22 {
+	if comp.ButtonHeight != 24 || comp.InputHeight != 24 || comp.RowHeight != 24 {
 		t.Fatalf("unexpected compact control heights: btn=%d inp=%d row=%d",
 			comp.ButtonHeight, comp.InputHeight, comp.RowHeight)
 	}
 	comf := TokensForConfig(PresetPaper, DensityComfortable, false, true, 1.0)
-	if comf.ButtonHeight != 30 || comf.InputHeight != 30 || comf.RowHeight != 30 {
+	if comf.ButtonHeight != 34 || comf.InputHeight != 34 || comf.RowHeight != 32 {
 		t.Fatalf("unexpected comfortable control heights: btn=%d inp=%d row=%d",
 			comf.ButtonHeight, comf.InputHeight, comf.RowHeight)
 	}
