@@ -20,7 +20,7 @@ type TextBoxOptions struct {
 
 func inputFieldStyle(tok tokens.Tokens) s.Attr {
 	focusShadow := s.Shadow(
-		s.BoxShadow{Spread: 3, Blur: 0, Color: tok.InfoText.Alpha(0.22)},
+		s.BoxShadow{Spread: 2, Blur: 0, Color: tok.Accent.Alpha(0.10)},
 		s.BoxShadow{Y: 1, Blur: 2, Color: tok.ShadowAmbient},
 	)
 	return s.Of(
@@ -39,12 +39,12 @@ func inputFieldStyle(tok tokens.Tokens) s.Attr {
 		s.Pressed(s.Background(tok.Surface), s.BorderColor(tok.BorderStrong)),
 		s.Focused(
 			s.Background(tok.Surface),
-			s.BorderColor(tok.InfoText),
+			s.BorderColor(tok.BorderStrong),
 			focusShadow,
 		),
 		s.FocusVisible(
 			s.Background(tok.Surface),
-			s.BorderColor(tok.InfoText),
+			s.BorderColor(tok.BorderStrong),
 			focusShadow,
 		),
 		s.Invalid(s.BorderColor(tok.Danger)),

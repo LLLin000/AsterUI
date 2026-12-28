@@ -408,16 +408,16 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 	}
 
 	sp8, sp12, sp16, sp20, sp24, sp32, sp48 := 8, 12, 16, 20, 24, 32, 48
-	btnH, inpH, rowH := 26, 26, 24
+	btnH, inpH, rowH := 28, 30, 28
 	spaceUnit := float32(4.0) * scale
 	switch d {
 	case DensityCompact:
 		sp8, sp12, sp16, sp20, sp24, sp32, sp48 = 4, 8, 12, 16, 20, 24, 40
-		btnH, inpH, rowH = 22, 22, 22
+		btnH, inpH, rowH = 24, 24, 24
 		spaceUnit = float32(3.0) * scale
 	case DensityComfortable:
 		sp8, sp12, sp16, sp20, sp24, sp32, sp48 = 12, 16, 20, 24, 28, 36, 56
-		btnH, inpH, rowH = 30, 30, 30
+		btnH, inpH, rowH = 34, 34, 32
 		spaceUnit = float32(5.0) * scale
 	}
 
@@ -434,19 +434,19 @@ func TokensForConfig(preset Preset, density Density, dark, liquidGlass bool, sca
 		Spacing24:     scaleGridToken(sp24, scale, 16),
 		Spacing32:     scaleGridToken(sp32, scale, 24),
 		Spacing48:     scaleGridToken(sp48, scale, 36),
-		TextPage:      scaleToken(18, scale, 16),
-		TextSection:   scaleToken(13, scale, 12),
-		TextBody:      scaleToken(13, scale, 11),
-		TextProse:     scaleToken(13, scale, 12),
-		TextData:      scaleToken(12, scale, 11),
-		TextMeta:      scaleToken(11, scale, 10),
-		IconSm:        scaleEvenToken(12, scale, 12),
-		IconMd:        scaleEvenToken(14, scale, 12),
-		IconLg:        scaleEvenToken(16, scale, 14),
-		IconBoxSize:   scaleGridToken(20, scale, 20),
-		ButtonHeight:  scaleEvenToken(btnH, scale, 20),
-		InputHeight:   scaleEvenToken(inpH, scale, 20),
-		RowHeight:     scaleEvenToken(rowH, scale, 20),
+		TextPage:      scaleToken(22, scale, 18),
+		TextSection:   scaleToken(15, scale, 13),
+		TextBody:      scaleToken(14, scale, 12),
+		TextProse:     scaleToken(15, scale, 13),
+		TextData:      scaleToken(13, scale, 11),
+		TextMeta:      scaleToken(12, scale, 10),
+		IconSm:        scaleEvenToken(14, scale, 12),
+		IconMd:        scaleEvenToken(16, scale, 14),
+		IconLg:        scaleEvenToken(18, scale, 16),
+		IconBoxSize:   scaleGridToken(24, scale, 20),
+		ButtonHeight:  scaleEvenToken(btnH, scale, 22),
+		InputHeight:   scaleEvenToken(inpH, scale, 22),
+		RowHeight:     scaleEvenToken(rowH, scale, 22),
 		ControlRadius: 6,
 		PanelRadius:   10,
 		DialogRadius:  14,
