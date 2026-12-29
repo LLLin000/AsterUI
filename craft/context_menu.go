@@ -43,6 +43,7 @@ const (
 	entrySeparator
 	entryGroup
 	entrySubmenu
+	entryQuickStrip
 )
 
 type menuEntry struct {
@@ -50,6 +51,19 @@ type menuEntry struct {
 	item  *MenuItem
 	label string
 	sub   func(m *Menu)
+	quick []QuickAction
+}
+
+// QuickAction configures a compact icon or short-glyph button in Zone 0 (Menu.QuickStrip).
+type QuickAction struct {
+	Icon     *ui.SVG
+	Text     string // Optional short glyph fallback when Icon is nil (e.g. "B", "I", "$")
+	Label    string // Accessible label; falls back to Tooltip then Text
+	Tooltip  string // Hover/focus tooltip (may include ui.ShortcutText)
+	Disabled bool
+	Active   bool // Highlights gently when the current selection already matches this format
+	Danger   bool // Styles as a destructive action when enabled
+	OnClick  func()
 }
 
 // MenuItem configures a context menu entry.
@@ -101,9 +115,20 @@ func (it *MenuItem) OnClick(fn func()) *MenuItem {
 	return it
 }
 
-// Menu collects items, separators, groups, and submenus for ContextMenu.
+// Menu collects items, separators, groups, submenus, and quick-action strips for ContextMenu.
 type Menu struct {
 	entries []menuEntry
+}
+
+// QuickStrip mounts a compact horizontal row of equal-width icon actions at the top of the menu
+// (28px height on desktop; elevated to a 44px touch strip inside MobileSheet on mobile).
+func (m *Menu) QuickStrip(actions ...QuickAction) {
+	if len(actions) == 0 {
+		return
+	}
+	cp := make([]QuickAction, len(actions))
+	copy(cp, actions)
+	m.entries = append(m.entries, menuEntry{kind: entryQuickStrip, quick: cp})
 }
 
 // Item appends a clickable menu item and returns it for fluent configuration.
@@ -180,6 +205,51 @@ func ContextMenu(tok tokens.Tokens, target ui.Element, build func(m *Menu)) {
 	})
 }
 
+const (
+	quickStripDesktopHeight = float32(28)
+	quickStripMobileHeight  = float32(44)
+)
+
+func quickActionLabel(a QuickAction) string {
+	if s := strings.TrimSpace(a.Label); s != "" {
+		return s
+	}
+	if s := strings.TrimSpace(a.Tooltip); s != "" {
+		return s
+	}
+	return strings.TrimSpace(a.Text)
+}
+
+func nextEnabledQuickIndex(actions []QuickAction, cur, delta int) int {
+	n := len(actions)
+	if n == 0 {
+		return -1
+	}
+	if cur < 0 || cur >= n {
+		if delta >= 0 {
+			for i := 0; i < n; i++ {
+				if !actions[i].Disabled {
+					return i
+				}
+			}
+			return -1
+		}
+		for i := n - 1; i >= 0; i-- {
+			if !actions[i].Disabled {
+				return i
+			}
+		}
+		return -1
+	}
+	for step := 1; step <= n; step++ {
+		idx := (cur + delta*step + n*step) % n
+		if !actions[idx].Disabled {
+			return idx
+		}
+	}
+	return -1
+}
+
 func populateUIMenu(tok tokens.Tokens, um *ui.Menu, entries []menuEntry) {
 	shown := false
 	needSep := false
@@ -195,6 +265,160 @@ func populateUIMenu(tok tokens.Tokens, um *ui.Menu, entries []menuEntry) {
 		switch e.kind {
 		case entrySeparator:
 			needSep = true
+		case entryQuickStrip:
+			if len(e.quick) == 0 {
+				continue
+			}
+			emitSep()
+			shown = true
+			needSep = true
+			actions := e.quick
+			firstEnabled := nextEnabledQuickIndex(actions, -1, 1)
+			selectedIdx := ui.NewSignal(firstEnabled)
+			hoveredIdx := ui.NewSignal(-1)
+
+			uiItem := um.Item("快捷操作").ID("craft-quick-strip")
+			if firstEnabled < 0 {
+				uiItem.Disabled(true)
+			} else {
+				uiItem.OnClick(func() {
+					idx := selectedIdx.Peek()
+					if idx < 0 || idx >= len(actions) || actions[idx].Disabled {
+						idx = firstEnabled
+					}
+					if idx >= 0 && idx < len(actions) && !actions[idx].Disabled && actions[idx].OnClick != nil {
+						actions[idx].OnClick()
+					}
+				})
+			}
+			uiItem.Content(func(mc ui.MenuItemContent) {
+				c := ui.Current()
+				ui.Row().Style(
+					s.Width(s.Fill),
+					s.Align(s.Center),
+					s.Gap(float32(tok.Spacing4)),
+					s.Background(tok.Surface),
+					s.Radius(tok.InnerPanelRadius(tok.Spacing4)),
+				).Children(func() {
+					// Zero-size focusable key sink so Left/Right navigate inside the strip while
+					// Up/Down/Enter/Space/Escape bubble natively to the PopoverMenu panel.
+					keySink := ui.Box().Focusable().FocusRing(false).Style(
+						s.Width(0),
+						s.Height(0),
+						s.NoShrink(true),
+					)
+					keySink.OnKey(func(k ui.KeyEvent) bool {
+						if k.Mods&^ui.Shift != 0 {
+							return false
+						}
+						switch k.Key {
+						case ui.KeyRight:
+							if next := nextEnabledQuickIndex(actions, selectedIdx.Peek(), 1); next >= 0 {
+								selectedIdx.Set(next)
+							}
+							return true
+						case ui.KeyLeft:
+							if prev := nextEnabledQuickIndex(actions, selectedIdx.Peek(), -1); prev >= 0 {
+								selectedIdx.Set(prev)
+							}
+							return true
+						default:
+							return false
+						}
+					})
+					ui.Effect(func() {
+						hi := mc.Highlighted.Get()
+						if hi && firstEnabled >= 0 && c != nil {
+							c.Post(func() {
+								if mc.Highlighted.Peek() && keySink.Valid() {
+									keySink.Focus()
+								}
+							})
+						}
+					})
+
+					for idx, act := range actions {
+						idx, act := idx, act
+						lbl := quickActionLabel(act)
+						cell := ui.Box().Label(lbl).Role(ui.RoleButton)
+						if act.Tooltip != "" {
+							cell.Tooltip(act.Tooltip)
+						}
+						if act.Disabled {
+							cell.Disabled(true).AccessDisabled(true)
+						} else {
+							cell.OnHover(func(in bool) {
+								if in {
+									hoveredIdx.Set(idx)
+									selectedIdx.Set(idx)
+								} else if hoveredIdx.Peek() == idx {
+									hoveredIdx.Set(-1)
+								}
+							})
+							cell.OnPointerMove(func(float32, float32) {
+								if selectedIdx.Peek() != idx {
+									selectedIdx.Set(idx)
+								}
+							})
+						}
+						cell.Style(
+							s.Grow(1),
+							s.MinWidth(quickStripDesktopHeight),
+							s.Height(quickStripDesktopHeight),
+							s.Radius(float32(tok.ControlRadius)),
+							s.Align(s.Center),
+							s.Justify(s.Center),
+							s.Dynamic(func() s.Attr {
+								if act.Disabled {
+									return s.Of(s.Opacity(0.35), s.Background(s.Transparent))
+								}
+								isHov := hoveredIdx.Get() == idx
+								isKeySel := mc.Highlighted.Get() && selectedIdx.Get() == idx
+								switch {
+								case isHov || isKeySel:
+									return s.Background(tok.SelectedRow)
+								case act.Active:
+									return s.Background(tok.AccentSoftBg)
+								default:
+									return s.Background(s.Transparent)
+								}
+							}),
+						).Children(func() {
+							fgAttr := s.Dynamic(func() s.Attr {
+								if act.Disabled {
+									return s.TextColor(tok.TextDisabled)
+								}
+								if act.Danger {
+									return s.TextColor(tok.DangerText)
+								}
+								if act.Active {
+									return s.TextColor(tok.Accent)
+								}
+								return s.TextColor(tok.Text)
+							})
+							if act.Icon != nil {
+								ui.Icon(act.Icon).Style(
+									s.Width(float32(tok.IconSm)),
+									s.Height(float32(tok.IconSm)),
+									s.NoShrink(true),
+									fgAttr,
+								)
+							} else {
+								txt := act.Text
+								if txt == "" {
+									txt = lbl
+								}
+								ui.Text(txt).Style(
+									s.FontSize(float32(tok.TextData)),
+									s.FontWeight(s.Semibold),
+									s.SingleLine(true),
+									fgAttr,
+								)
+							}
+						})
+					}
+				})
+			})
 		case entryGroup:
 			emitSep()
 			shown = true
@@ -294,11 +518,14 @@ func renderContextMenuSheet(tok tokens.Tokens, open *ui.Signal[bool], build func
 	m := &Menu{}
 	build(m)
 
+	var quickActions []QuickAction
 	var flatten func(entries []menuEntry, group string) []MobileListRow
 	flatten = func(entries []menuEntry, group string) []MobileListRow {
 		var rows []MobileListRow
 		for _, e := range entries {
 			switch e.kind {
+			case entryQuickStrip:
+				quickActions = append(quickActions, e.quick...)
 			case entryGroup, entrySubmenu:
 				if e.sub != nil {
 					sub := &Menu{}
@@ -355,9 +582,87 @@ func renderContextMenuSheet(tok tokens.Tokens, open *ui.Signal[bool], build func
 			s.Padding(float32(tok.Spacing4), 0, float32(tok.Spacing12), 0),
 			s.Gap(float32(tok.Spacing8)),
 		).Children(func() {
-			ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-				MobileListGroup(tok, "", rows)
-			})
+			if len(quickActions) > 0 {
+				ui.Box().Style(s.Width(s.Fill), s.Padding(0, float32(tok.Spacing16))).Children(func() {
+					ui.Row().Label("快捷操作条").Style(
+						s.Width(s.Fill),
+						s.Padding(float32(tok.Spacing4)),
+						s.Gap(float32(tok.Spacing4)),
+						s.Radius(float32(tok.PanelRadius)),
+						s.Background(tok.Elevated),
+						s.BorderWidth(1),
+						s.BorderColor(tok.HairlineDivider),
+						s.Align(s.Center),
+					).Children(func() {
+						for _, act := range quickActions {
+							act := act
+							lbl := quickActionLabel(act)
+							btnBg := s.Transparent
+							if act.Active && !act.Disabled {
+								btnBg = tok.AccentSoftBg
+							}
+							fg := tok.Text
+							if act.Disabled {
+								fg = tok.TextDisabled
+							} else if act.Danger {
+								fg = tok.DangerText
+							} else if act.Active {
+								fg = tok.Accent
+							}
+							btn := ui.ButtonBase().Label(lbl).Disabled(act.Disabled).OnClick(func() {
+								if act.Disabled {
+									return
+								}
+								if act.OnClick != nil {
+									act.OnClick()
+								}
+								open.Set(false)
+							}).Style(
+								motion.TactilePress(),
+								s.Grow(1),
+								s.MinWidth(quickStripMobileHeight),
+								s.MinHeight(quickStripMobileHeight),
+								s.Radius(tok.InnerPanelRadius(tok.Spacing4)),
+								s.Background(btnBg),
+								s.Align(s.Center),
+								s.Justify(s.Center),
+								s.Hover(s.Background(tok.SelectedRow)),
+								s.Pressed(s.Background(tok.Fill3)),
+								s.Disabled(s.Opacity(0.35)),
+							)
+							if act.Tooltip != "" {
+								btn.Tooltip(act.Tooltip)
+							}
+							btn.Children(func() {
+								if act.Icon != nil {
+									ui.Icon(act.Icon).Style(
+										s.Width(float32(tok.IconMd)),
+										s.Height(float32(tok.IconMd)),
+										s.TextColor(fg),
+										s.NoShrink(true),
+									)
+								} else {
+									txt := act.Text
+									if txt == "" {
+										txt = lbl
+									}
+									ui.Text(txt).Style(
+										s.FontSize(float32(tok.TextBody)),
+										s.FontWeight(s.Semibold),
+										s.TextColor(fg),
+										s.SingleLine(true),
+									)
+								}
+							})
+						}
+					})
+				})
+			}
+			if len(rows) > 0 {
+				ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+					MobileListGroup(tok, "", rows)
+				})
+			}
 			ui.Box().Style(s.Width(s.Fill), s.Padding(0, float32(tok.Spacing16))).Children(func() {
 				ui.ButtonBase().Label("取消").OnClick(func() { open.Set(false) }).Style(
 					motion.TactilePress(),
